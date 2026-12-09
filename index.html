@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UK Nature Markets Map</title>
+<meta name="description" content="Find registered biodiversity gain sites and woodland carbon projects across the UK. Enter a postcode to see each gain site's BNG spatial risk multiplier. Plain-English guides for developers and corporate buyers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: quiet, assured, exact. A well-made field guide, not a dashboard.
+   IDEA: an estate map in a leather folio: full-bleed landscape, a floating register card laid on top.
+   PICTURE: the live map fills the screen; a frosted panel floats over it.
+   COLOUR and TYPE: forest #10291f, paper white, moss and sap greens for woodland, estuary blue for gain sites, coral for "your site". Instrument Serif titles, Inter text.
+   LAYOUT: slim header; map view = full-bleed map + floating panel (bottom sheet on phones); guides = generous single column with a serif hero. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf9,#0d1512);--ink:light-dark(#13201a,#e9efea);--mute:light-dark(#5d6b64,#9fb1a7);
+ --line:light-dark(rgba(16,41,31,.11),rgba(233,239,234,.12));--forest:#10291f;--moss:#0b5d3b;--sap:#7cb342;
+ --bng:#1d4e89;--bng2:#5b8fd1;--bng3:#b9cbe6;--you:#ff6f59;
+ --glass:light-dark(rgba(255,255,255,.86),rgba(16,25,21,.86));--card:light-dark(#ffffff,#141f1a);--soft:light-dark(#f1f4f1,#18241f);
+ --shadow:0 1px 2px rgba(16,41,31,.06),0 8px 28px rgba(16,41,31,.12);--r:16px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+h1,h2,h3{line-height:1.12;text-wrap:balance;margin:0 0 .45em;font-weight:600}
+.serif,h1,h2{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.005em}
+h1{font-size:clamp(34px,4.6vw,52px)}h2{font-size:clamp(26px,3vw,34px);margin-top:1.7em}h3{font-size:17px;margin-top:1.5em}
+a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}
+header{background:var(--forest);color:#fff;padding:0 max(2.4vw,16px);display:flex;align-items:center;gap:18px;flex-wrap:wrap;min-height:60px;position:relative;z-index:1000}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;white-space:nowrap;padding:10px 0}
+.brand svg{flex:none}
+.brand b{font:400 22px/1 "Instrument Serif",Georgia,serif;letter-spacing:.005em}
+nav{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto}
+nav a{color:rgba(255,255,255,.78);text-decoration:none;padding:8px 12px;border-radius:999px;font-size:14px;min-height:40px;display:inline-flex;align-items:center;transition:background .2s,color .2s}
+nav a:hover{color:#fff;background:rgba(255,255,255,.08)}
+nav a[aria-current=page]{color:#fff;background:rgba(255,255,255,.14)}
+:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+.view{display:none;flex:1}.view.on{display:flex}
+/* map view */
+#v-map{position:relative;min-height:520px;height:calc(100dvh - 104px)}
+#map{position:absolute;inset:0}
+aside{position:absolute;z-index:500;top:16px;left:16px;bottom:16px;width:400px;background:var(--glass);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+ border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:auto;padding:22px;display:flex;flex-direction:column;gap:18px;scrollbar-width:thin}
+aside h1{font-size:34px;margin:0 0 6px}
+.lede{color:var(--mute);font-size:14.5px;margin:0}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:12px}
+.stats b{display:block;font:400 26px/1 "Instrument Serif",Georgia,serif;color:var(--ink)}
+form.pc{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 5px 5px 16px;box-shadow:0 1px 2px rgba(16,41,31,.05)}
+form.pc:focus-within{border-color:var(--moss);box-shadow:0 0 0 4px rgba(11,93,59,.12)}
+form.pc input{flex:1;font:16px Inter,sans-serif;border:0;background:transparent;color:var(--ink);min-height:40px;outline:none}
+button{font:600 14px Inter,sans-serif;padding:10px 18px;border-radius:999px;border:0;background:var(--forest);color:#fff;min-height:40px;cursor:pointer;transition:transform .15s,background .2s}
+button:hover{background:#163a2c}button:active{transform:scale(.98)}
+.sec{font-size:12px;font-weight:600;color:var(--mute);margin:0 0 8px}
+.layers{display:grid;gap:4px}
+.layer{display:flex;gap:12px;align-items:flex-start;cursor:pointer;padding:10px;border-radius:12px;transition:background .15s}
+.layer:hover{background:var(--soft)}
+.layer input{appearance:none;width:36px;height:22px;border-radius:99px;background:light-dark(#d5ddd8,#2c3a33);position:relative;flex:none;margin-top:1px;cursor:pointer;transition:background .2s}
+.layer input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s}
+.layer input:checked{background:var(--c)}.layer input:checked::after{transform:translateX(14px)}
+.layer b{font-weight:600;font-size:14.5px}.layer .note{display:block}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none;vertical-align:-1px;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(0,0,0,.12)}
+.count{color:var(--mute);font-variant-numeric:tabular-nums;font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 1px 2px rgba(16,41,31,.05);animation:rise .25s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card h3{margin:0 0 4px;font:400 24px/1.15 "Instrument Serif",Georgia,serif}
+.kicker{font-size:12px;font-weight:600;color:var(--mute);margin:0 0 4px}
+dl.facts{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:12px 0 0;font-size:14px}
+dl.facts dt{color:var(--mute)}dl.facts dd{margin:0}
+.btnlink{display:inline-flex;align-items:center;gap:6px;min-height:42px;margin-top:14px;padding:10px 18px;border-radius:999px;background:var(--forest);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
+.btnlink:hover{background:#163a2c}
+ol.near{list-style:none;margin:0;padding:0;display:grid}
+ol.near button{width:100%;text-align:left;background:transparent;color:var(--ink);border-radius:10px;padding:10px 8px;display:flex;justify-content:space-between;gap:10px;font-weight:500;min-height:44px}
+ol.near button:hover{background:var(--soft)}
+ol.near li+li{border-top:1px solid var(--line)}
+ol.near span.km{white-space:nowrap;color:var(--mute);font-variant-numeric:tabular-nums;font-weight:400}
+.note{font-size:13px;color:var(--mute);line-height:1.5}
+.status{font-size:13px;padding:12px 14px;border-radius:12px;background:var(--soft);color:var(--mute)}
+.err{background:light-dark(#fdecea,#3a1d1a);color:var(--ink)}
+.seg{display:flex;background:var(--soft);border-radius:999px;padding:4px}
+.seg button{flex:1;background:transparent;color:var(--mute);min-height:34px;padding:6px 12px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,41,31,.15)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;color:#fff;white-space:nowrap;vertical-align:1px}
+.ghostbtn{background:transparent;color:var(--mute);padding:10px 12px}.ghostbtn:hover{background:var(--soft);color:var(--ink)}
+.btn2{display:inline-flex;align-items:center;min-height:42px;margin:14px 0 0 6px;padding:10px 16px;border-radius:999px;background:var(--soft);color:var(--ink);font-weight:600;font-size:14px;border:1px solid var(--line)}
+.btn2:hover{background:light-dark(#e6ece7,#22302a)}.btn2[aria-pressed=true]{background:light-dark(#e3f0da,#1f3324);border-color:var(--sap)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;cursor:pointer;background:var(--card);min-height:36px}
+.chips input{accent-color:var(--moss);width:15px;height:15px;margin:0}
+.selrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.selrow label{font-size:12.5px;color:var(--mute);display:grid;gap:4px}
+select{font:14px Inter,sans-serif;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:40px}
+.sl{list-style:none;margin:0;padding:0}
+.sl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;border-bottom:1px solid var(--line)}
+.sl .slname{display:block;width:100%;background:transparent;color:var(--ink);padding:9px 6px;border-radius:10px;text-align:left;font-weight:500;line-height:1.35}
+.sl .slname small{display:block;font-size:12.5px;color:var(--mute);font-weight:400;margin-top:2px}
+.sl .slname:hover{background:var(--soft)}
+.sl .x{background:transparent;color:var(--mute);padding:8px 12px;min-height:40px}.sl .x:hover{background:var(--soft);color:var(--ink)}
+.slbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.slbtns button{font-size:13px;padding:8px 14px;min-height:38px}
+.slbtns .ghostbtn{border:1px solid var(--line)}
+.hseg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:3px;margin-left:8px}
+.hseg button{background:transparent;color:rgba(255,255,255,.75);font-weight:500;font-size:13.5px;min-height:34px;padding:6px 14px}
+.hseg button:hover{background:rgba(255,255,255,.08);color:#fff}
+.hseg button[aria-pressed=true]{background:#fff;color:var(--forest)}
+#gate{position:absolute;inset:0;z-index:900;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 30% 20%,rgba(16,41,31,.78),rgba(16,41,31,.92));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:auto;animation:fade .35s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.gin{max-width:860px;width:100%;color:#fff;text-align:center}
+.gin h1{font-size:clamp(36px,5.4vw,60px);margin:10px 0 12px}
+.gin>p{color:rgba(255,255,255,.82);font-size:18px;max-width:56ch;margin:0 auto 28px}
+.gopts{display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:left}
+.gopt{text-align:left;display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:rgba(255,255,255,.96);color:var(--forest);border-radius:20px;padding:26px 26px 22px;min-height:0;box-shadow:0 12px 40px rgba(0,0,0,.25);transition:transform .2s,box-shadow .2s;font-weight:400;font-size:15px;line-height:1.5}
+.gopt:hover{background:#fff;transform:translateY(-3px);box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.gk{font-size:12.5px;font-weight:600;color:#5d6b64}
+.gt{font:400 30px/1.1 "Instrument Serif",Georgia,serif}
+.gd{color:#3d4a44}
+.go{margin-top:6px;font-weight:600;font-size:14px;color:var(--moss)}
+.gopt[data-m=dev] .go{color:var(--bng)}
+.gfine{font-size:13px;color:rgba(255,255,255,.65);margin-top:22px}
+.gfine a{color:#fff}
+@media(max-width:860px){.hseg{order:3;margin:0 0 6px}#gate{position:fixed;top:0}}
+@media(max-width:640px){.gopts{grid-template-columns:1fr}.gt{font-size:26px}}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:8px 0 8px}
+.kpis div{background:var(--soft);border-radius:14px;padding:16px}
+.kpis b{display:block;font:400 30px/1.1 "Instrument Serif",Georgia,serif}
+.kpis span{font-size:13px;color:var(--mute)}
+.bars{display:grid;gap:10px;margin:18px 0}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
+.bar .tr{display:block;background:var(--soft);border-radius:6px;height:22px;overflow:hidden}
+.bar .fl{display:block;height:100%;border-radius:6px;background:var(--moss);min-width:3px}
+.bar .v{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+@media(max-width:600px){.kpis{grid-template-columns:1fr 1fr}.bar{grid-template-columns:minmax(0,1fr) auto}.bar .tr{grid-column:1/-1;order:3}}
+.srmrow{display:flex;gap:8px;align-items:center;margin-top:6px}
+.fine{font-size:12px;color:var(--mute);margin:0}
+/* reading views */
+.read{flex-direction:column}
+.hero{background:var(--forest);color:#fff;padding:clamp(40px,7vw,96px) max(5vw,16px) clamp(36px,5vw,64px);position:relative;overflow:hidden}
+.hero .in{max-width:780px;margin:0 auto;position:relative}
+.hero p{color:rgba(255,255,255,.8);font-size:18px;max-width:60ch;margin:0}
+.hero svg{position:absolute;right:-60px;bottom:-40px;width:min(520px,60vw);opacity:.16;pointer-events:none}
+.read .col{max-width:780px;margin:0 auto;padding:clamp(28px,4vw,56px) max(5vw,16px) 80px;width:100%}
+.read p,.read li{max-width:70ch}
+.read li{margin:.35em 0}
+.callout{border:1px solid var(--line);background:var(--soft);padding:16px 18px;border-radius:14px;margin:1.4em 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:1.2em 0}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:13px;color:var(--mute)}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.src{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:16px;margin-top:2.4em}
+.checks{counter-reset:c;list-style:none;padding:0}
+.checks li{counter-increment:c;padding:12px 0 12px 44px;position:relative;border-bottom:1px solid var(--line);max-width:none}
+.checks li::before{content:counter(c);position:absolute;left:0;top:11px;width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:13px;font-weight:600}
+footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:12.5px;color:var(--mute);display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.leaflet-container{font:14px Inter,sans-serif;background:light-dark(#eceeeb,#1a231f)}
+.leaflet-control-zoom{border:0!important;box-shadow:var(--shadow)!important;border-radius:12px!important;overflow:hidden}
+.leaflet-control-zoom a{width:36px!important;height:36px!important;line-height:36px!important;color:var(--ink)!important;background:var(--card)!important}
+.leaflet-tooltip{border:0;border-radius:8px;box-shadow:var(--shadow);font:500 13px Inter,sans-serif;padding:6px 10px}
+.leaflet-control-attribution{font-size:10.5px;background:rgba(255,255,255,.75)!important;border-radius:8px 0 0 0}
+@media(max-width:860px){
+ header{min-height:auto;padding-block:6px}nav{margin-left:0;width:100%;overflow-x:auto;flex-wrap:nowrap}nav a{flex:none}
+ #v-map{flex-direction:column;min-height:0;height:auto}
+ #map{position:relative;inset:auto;height:56vh;flex:none}
+ aside{position:relative;inset:auto;width:auto;margin:-24px 0 0;border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(16,41,31,.12);backdrop-filter:none;background:var(--bg);overflow:visible}
+}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <symbol id="leaf" viewBox="0 0 64 64"><path d="M32 4C18 16 10 28 10 40a22 22 0 0 0 44 0C54 28 46 16 32 4Z" fill="currentColor" opacity=".35"/><path d="M32 4v58M32 26l-10 8M32 36l12-9M32 46l-12 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+ <symbol id="contours" viewBox="0 0 400 300"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M20 250c60-40 110-30 160-60s90-90 170-80"/><path d="M40 270c70-40 120-28 170-58s90-84 160-70"/><path d="M0 230c60-46 110-40 160-70s100-100 190-96"/><path d="M60 290c60-30 120-26 170-50s100-70 160-58"/><path d="M10 200c50-50 100-50 150-80s110-110 210-108"/><path d="M120 180c30-20 60-20 80-40s40-50 90-40"/><path d="M150 170c20-12 40-12 55-26s30-32 60-26"/></g></symbol>
+</defs></svg>
+<header>
+ <a class="brand" href="#map" aria-label="UK Nature Markets Map, home"><svg width="26" height="26" style="color:#9ed36a"><use href="#leaf"/></svg><b>UK Nature Markets Map</b></a>
+ <div class="hseg" id="modeSeg" role="group" aria-label="Choose your view">
+  <button type="button" data-m="dev" aria-pressed="true">Developers</button>
+  <button type="button" data-m="buyer" aria-pressed="false">Corporate buyers</button>
+ </div>
+ <nav aria-label="Sections">
+  <a href="#map">Map</a>
+  <a href="#buyers" data-for="buyer">Buyer's guide</a>
+  <a href="#bng" data-for="dev">BNG guide</a>
+  <a href="#market">Market overview</a>
+  <a href="#carbon">Carbon units</a>
+  <a href="#buying">How to buy</a>
+  <a href="#method">Method</a>
+  <a href="#legal">About</a>
+ </nav>
+</header>
+
+<main>
+<section class="view" id="v-map" aria-label="Map">
+ <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+  <div class="gin">
+   <svg width="40" height="40" style="color:#9ed36a" aria-hidden="true"><use href="#leaf"/></svg>
+   <h1 id="gateT">Find nature units across the UK</h1>
+   <p>Official register data on biodiversity gain sites and woodland carbon projects, made easy to search. Who are you buying for?</p>
+   <div class="gopts">
+    <button type="button" class="gopt" data-m="dev"><span class="gk">Developers and planning consultants</span><span class="gt">Meet biodiversity net gain</span><span class="gd">Enter your site's postcode to see every registered gain site in England and how much each one counts towards your 10%.</span><span class="go">Open the developer view →</span></button>
+    <button type="button" class="gopt" data-m="buyer"><span class="gk">Companies and sustainability teams</span><span class="gt">Buy UK carbon units</span><span class="gd">Find validated and verified woodland carbon projects near where you operate, then shortlist and export them.</span><span class="go">Open the buyer view →</span></button>
+   </div>
+   <p class="gfine">Free and independent. Not a rating of any project or organisation. <a href="#method">How it works</a></p>
+  </div>
+ </div>
+ <div id="map" role="region" aria-label="Map of projects"></div>
+ <aside>
+  <div>
+   <h1 id="pTitle">Find units near your site</h1>
+   <p class="lede" id="pLede">Every registered biodiversity gain site in England, and every UK woodland carbon project with validated or verified units, from official public registers.</p>
+   <div class="stats"><span id="stBng"><b id="sBng">–</b>gain sites</span><span><b id="sWood">–</b>woodland projects</span><span><b id="sVer">–</b>verified</span></div>
+  </div>
+  <p class="note" id="modeNote" style="margin:0 2px"></p>
+  <form class="pc" id="pcForm" role="search">
+   <label for="pc" style="position:absolute;left:-9999px">Postcode</label>
+   <input id="pc" name="pc" autocomplete="postal-code" placeholder="Your site's postcode">
+   <button type="button" id="clearBtn" class="ghostbtn" hidden>Clear</button>
+   <button type="submit">Search</button>
+  </form>
+  <div id="buyerFilters" hidden>
+   <p class="sec">Filter projects</p>
+   <div class="chips" role="group" aria-label="Countries">
+    <label><input type="checkbox" class="fCountry" value="England" checked>England</label>
+    <label><input type="checkbox" class="fCountry" value="Scotland" checked>Scotland</label>
+    <label><input type="checkbox" class="fCountry" value="Wales" checked>Wales</label>
+    <label><input type="checkbox" class="fCountry" value="Northern Ireland" checked>Northern Ireland</label>
+   </div>
+   <div class="selrow">
+    <label>Minimum size <select id="fMinHa"><option value="0">Any</option><option value="5">5 ha</option><option value="20">20 ha</option><option value="50">50 ha</option><option value="100">100 ha</option></select></label>
+    <label>Verified units by <select id="fVerBy"><option value="0">Any time</option><option value="2027">End of 2027</option><option value="2028">End of 2028</option><option value="2030">End of 2030</option></select></label>
+    <label>Near my sites <select id="fRadius"><option value="0">Anywhere</option><option value="25">Within 25 km</option><option value="50" selected>Within 50 km</option><option value="100">Within 100 km</option><option value="c">Same river catchment</option></select></label>
+   </div>
+   <p class="note" id="filterCount" style="margin:8px 2px 0"></p>
+  </div>
+  <div id="sel"></div>
+  <div id="loc" hidden></div>
+  <div>
+   <p class="sec">Layers</p>
+   <div class="layers" role="group" aria-label="Layers">
+    <label class="layer" id="bngLayer"><input type="checkbox" id="fBng" checked style="--c:var(--bng)"><span><b><span class="dot" style="background:var(--bng);margin-right:6px"></span>Biodiversity gain sites</b> <span class="count" id="nBng"></span><span class="note">England's statutory register of off-site biodiversity units. After a postcode search they're shaded by spatial risk multiplier.</span></span></label>
+    <div id="srmKey" class="note" hidden style="padding:0 10px 6px 58px"></div>
+    <label class="layer"><input type="checkbox" id="fVer" checked style="--c:var(--moss)"><span><b><span class="dot" style="background:var(--moss);margin-right:6px"></span>Woodland carbon, verified</b> <span class="count" id="nVer"></span><span class="note">Carbon captured has been independently verified. Verified units (WCUs) can be issued.</span></span></label>
+    <label class="layer"><input type="checkbox" id="fVal" checked style="--c:var(--sap)"><span><b><span class="dot" style="background:var(--sap);margin-right:6px"></span>Woodland carbon, validated</b> <span class="count" id="nVal"></span><span class="note">Plan independently checked. Units are Pending Issuance Units, forecasts of future capture.</span></span></label>
+    <label class="layer"><input type="checkbox" id="fDev" style="--c:#8a9690"><span><b><span class="dot" style="background:#c3cbc6;margin-right:6px"></span>In development, not yet buyable</b> <span class="count" id="nDev"></span><span class="note">Registered projects with no units issued yet. Buyers sometimes agree forward purchases at this stage. The open data shows only some of them.</span></span></label>
+   </div>
+  </div>
+  <div id="shortlist"></div>
+  <div class="seg" role="group" aria-label="Base map">
+   <button id="bmMap" aria-pressed="true">Map</button>
+   <button id="bmSat" aria-pressed="false">Satellite</button>
+  </div>
+  <div id="loadMsg" class="status" role="status">Loading projects from the Forestry Commission…</div>
+  <p class="fine">Colours show official register status, or a spatial risk calculation. They are not a rating of any project or organisation. <a href="#method">How this works</a></p>
+ </aside>
+</section>
+
+<section class="view read" id="v-buyers" aria-label="Corporate buyers">
+ <div class="hero"><svg aria-hidden="true"><use href="#contours"/></svg><div class="in">
+  <h1>UK nature units for corporate buyers</h1>
+  <p>What you can buy in the UK, what each unit lets you say, and the questions to ask before you commit.</p>
+ </div></div>
+ <div class="col">
+  <h2>What's on the UK market</h2>
+  <table class="stack"><thead><tr><th>Unit</th><th>Standard and register</th><th>What it represents</th><th>What a buyer can do with it</th></tr></thead><tbody>
+   <tr><td><b>Woodland Carbon Unit (WCU)</b></td><td>Woodland Carbon Code; UK Land Carbon Registry</td><td>One tonne of CO₂e captured by new UK woodland, independently verified</td><td>Report against UK-based emissions and support net zero claims. Not for overseas emissions or international aviation and shipping.</td></tr>
+   <tr><td><b>Pending Issuance Unit (PIU), woodland</b></td><td>Woodland Carbon Code; UK Land Carbon Registry</td><td>A forecast tonne, from a validated project, not yet verified</td><td>Support woodland creation and plan to compensate future UK emissions. Can't be reported against emissions until verified, and a small number may be cancelled if a project underperforms.</td></tr>
+   <tr><td><b>Peatland Code units</b></td><td>Peatland Code; UK Land Carbon Registry</td><td>Emissions avoided by restoring damaged peatland: PIUs first, verified units after at least five years</td><td>Check the Peatland Code's own guidance on claims.</td></tr>
+   <tr><td><b>Biodiversity units (BNG)</b></td><td>Statutory biodiversity metric; Natural England's gain site register</td><td>Measured habitat gain on a registered site, secured for at least 30 years</td><td>Built for planning compliance: units are allocated to a specific development in England, not bought for voluntary claims.</td></tr>
+   <tr><td><b>Voluntary biodiversity credits</b></td><td>BSI Flex 702 (March 2026) sets the requirements</td><td>Measured biodiversity outcomes sold outside planning</td><td>An emerging market. Ask which standard a credit meets and how it is verified.</td></tr>
+  </tbody></table>
+  <div class="callout"><b>The one distinction that matters most.</b> At 31 March 2026 the Woodland Carbon Code registry held about <b>14.2 million forecast units (PIUs)</b> and about <b>12,700 verified units (WCUs)</b>. If you need units you can report this year, filter the map to verified projects.</div>
+  <h2>Four things worth checking that are easy to miss</h2>
+  <ol class="checks">
+   <li><b>When will your PIUs actually convert?</b> Forecast units only become reportable at each verification, first around year five and then about every ten years. The map shows each validated project's scheduled first verification, so you can match supply to the years you need it.</li>
+   <li><b>Who holds the units, and what does the price include?</b> At 31 March 2026, about 7.6 million unsold PIUs sat with project developers and about 234,000 with retailers and traders. Brokers and marketplaces typically add due diligence, a spread of projects, contracting, and help with retirement and claims, so compare what each offer includes, not just the price per tonne.</li>
+   <li><b>What happens if the wood grows less than forecast?</b> PIUs can be cancelled if a project underdelivers. The buffer pool covers losses such as fire, not slow growth, so ask how a shortfall is handled in your contract.</li>
+   <li><b>Which emissions can you set them against?</b> UK units can be reported against UK-based emissions only, not overseas operations or international shipping and aviation.</li>
+  </ol>
+  <h2>Claims and the policy direction</h2>
+  <ul>
+   <li><b>Reduce first.</b> The government's November 2026 response on voluntary carbon and nature markets says credits should complement, not replace, cutting emissions at source.</li>
+   <li><b>High-integrity benchmarks.</b> The same response names the ICVCM Core Carbon Principles and the Paris Agreement Crediting Mechanism as the key benchmarks. The Woodland Carbon Code entered ICVCM assessment in March 2026.</li>
+   <li><b>Science-based targets.</b> The government welcomed SBTi's Corporate Net-Zero Standard v2.0, which gives high-integrity credits a mandatory role from 2035.</li>
+   <li><b>Advertising.</b> The Advertising Standards Authority treats "carbon neutral" and "net zero" claims as a priority. Explain clearly what you've done and how.</li>
+  </ul>
+  <p><a class="btnlink" href="#map" style="margin-top:6px">Explore the map</a></p>
+  <p class="src">Sources: <a href="https://www.woodlandcarboncode.org.uk/buy-carbon/what-are-woodland-carbon-units">Woodland Carbon Code, What are PIUs and WCUs and what can I say about them?</a>; <a href="https://www.woodlandcarboncode.org.uk/statistics">Woodland Carbon Code statistics</a>; <a href="https://www.iucn-uk-peatlandprogramme.org/peatland-code/peatland-code-registry">Peatland Code registry</a>; <a href="https://www.gov.uk/government/consultations/voluntary-carbon-and-nature-markets-raising-integrity/outcome/voluntary-carbon-and-nature-markets-raising-integrity-government-response-accessible-webpage">Government response on voluntary carbon and nature markets, November 2026</a>; <a href="https://www.gov.uk/government/publications/nature-investment-standards/the-bsi-nature-investment-standards">BSI Nature Investment Standards</a>; <a href="https://www.asa.org.uk/advice-online/environmental-claims-carbon-offsetting-and-carbon-neutral.html">ASA, carbon offsetting and carbon neutral claims</a>. A summary, not legal, financial or reporting advice.</p>
+ </div>
+</section>
+
+<section class="view read" id="v-market" aria-label="Market overview">
+ <div class="hero"><svg aria-hidden="true"><use href="#contours"/></svg><div class="in">
+  <h1>The UK woodland carbon market at a glance</h1>
+  <p>Official Woodland Carbon Code statistics to 31 March 2026, plus the live project data behind this map.</p>
+ </div></div>
+ <div class="col">
+  <div class="kpis">
+   <div><b>2,347</b><span>projects registered</span></div>
+   <div><b>109,266 ha</b><span>of new woodland, all stages</span></div>
+   <div><b>32.2 Mt</b><span>CO₂e projected over project lifetimes</span></div>
+   <div><b>907</b><span>projects validated so far</span></div>
+  </div>
+  <h2>Forecast units dwarf verified ones</h2>
+  <p>For every verified Woodland Carbon Unit on the registry there are more than a thousand Pending Issuance Units, which are forecasts of future capture. This is the central fact of the UK market: reportable supply today is tiny, while forecast supply is large and arrives over decades.</p>
+  <div class="bars" id="unitBars"></div>
+  <table class="stack"><thead><tr><th>Who holds them</th><th class="n">Pending Issuance Units</th><th class="n">Woodland Carbon Units</th></tr></thead><tbody>
+   <tr><td>Project developers (unsold)</td><td class="n">7,551,000</td><td class="n">1,300</td></tr>
+   <tr><td>Retailers and traders (unsold)</td><td class="n">234,000</td><td class="n">100</td></tr>
+   <tr><td>Already sold to buyers</td><td class="n">3,551,000</td><td class="n">4,300</td></tr>
+   <tr><td>Retired against emissions</td><td class="n">0</td><td class="n">4,600</td></tr>
+   <tr><td>Buffer held against losses</td><td class="n">2,835,000</td><td class="n">2,400</td></tr>
+   <tr><td><b>Total</b></td><td class="n"><b>14,171,000</b></td><td class="n"><b>12,700</b></td></tr>
+  </tbody></table>
+  <div class="callout">Only about <b>1,400 verified units</b> were unsold at 31 March 2026, against about <b>7.8 million unsold forecast units</b>. A company that needs reportable UK units now is competing for a very small pool.</div>
+  <h2>Where projects are in their life</h2>
+  <div class="bars" id="stageBars"></div>
+  <h2>When forecast units are due to start converting</h2>
+  <p>Each validated project has a scheduled first verification, around five years after planting. This chart counts validated projects by the year that verification is scheduled, from the live Forestry Commission data. Only future dates are counted.</p>
+  <div class="bars" id="pipeBars"><p class="note">Loading live data…</p></div>
+  <p class="note">A scheduled verification is when a project is due to be checked, not a guarantee that units will be issued then.</p>
+  <h2>By country</h2>
+  <table class="stack"><thead><tr><th>Country</th><th class="n">All projects</th><th class="n">Validated projects</th><th class="n">Validated area (ha)</th><th class="n">Validated CO₂e (Mt)</th></tr></thead><tbody>
+   <tr><td>Scotland</td><td class="n">971</td><td class="n">570</td><td class="n">38,400</td><td class="n">12.8</td></tr>
+   <tr><td>England</td><td class="n">1,001</td><td class="n">244</td><td class="n">4,889</td><td class="n">2.1</td></tr>
+   <tr><td>Wales</td><td class="n">260</td><td class="n">73</td><td class="n">1,849</td><td class="n">0.7</td></tr>
+   <tr><td>Northern Ireland</td><td class="n">115</td><td class="n">20</td><td class="n">329</td><td class="n">0.1</td></tr>
+  </tbody></table>
+  <p>Scotland holds about 84% of validated woodland area. England has as many projects registered, but most are small and still in development.</p>
+  <h2>Peatland Code</h2>
+  <p>Peatland restoration is the UK's other government-backed carbon standard, on the same registry. Units come from emissions avoided by rewetting damaged peat.</p>
+  <div class="kpis">
+   <div><b>432</b><span>projects registered</span></div>
+   <div><b>60,514 ha</b><span>of peatland registered</span></div>
+   <div><b>12.8 Mt</b><span>CO₂e of emission reductions predicted</span></div>
+   <div><b>2</b><span>projects verified so far</span></div>
+  </div>
+  <p>As with woodland, almost everything is still a forecast: about 111,800 tonnes of verified reductions against 12.8 million predicted. Scotland has 364 of the 432 projects.</p>
+  <h2>Biodiversity net gain (England)</h2>
+  <p>A compliance market for developers rather than voluntary buyers, but often the same land and the same sellers.</p>
+  <div id="bngStats"></div>
+  <p class="src">Sources: <a href="https://www.woodlandcarboncode.org.uk/statistics">Woodland Carbon Code statistics</a> (interim figures to 31 March 2026); <a href="https://www.iucn-uk-peatlandprogramme.org/peatland-code-project-stats">Peatland Code project statistics</a> (to 14 October 2026); Natural England's <a href="https://environment.data.gov.uk/biodiversity-net-gain">biodiversity gain site register</a> (collected 9 December 2026); <a href="https://www.gov.uk/guidance/statutory-biodiversity-credit-prices">statutory biodiversity credit prices</a>; verification schedule from the Forestry Commission's Woodland Carbon Code Projects dataset, read live on <span id="mktDate">the day you load this page</span>. Totals may not add up exactly because of rounding in the sources.</p>
+ </div>
+</section>
+
+<section class="view read" id="v-bng" aria-label="Biodiversity net gain guide"><div class="hero"><svg aria-hidden="true"><use href="#contours"/></svg><div class="in"><h1>Biodiversity net gain: what a developer needs to know</h1></div></div>
+<div class="col">
+ <p>Most new developments in England that need planning permission must leave nature measurably better off: at least 10% more biodiversity than before. This is biodiversity net gain (BNG), set by the Environment Act 2021 and mandatory since 12 February 2024. It has applied to nationally significant infrastructure projects since 2 November 2026. Some developments are exempt; check the current exemptions on GOV.UK.</p>
+ <div class="callout"><b>Carbon units don't count.</b> BNG is met with <b>biodiversity units</b>. Woodland or peatland carbon units are a separate, voluntary market and can't be used towards your 10%.</div>
+ <h2>The order you must follow</h2>
+ <ol>
+  <li><b>On-site first.</b> Avoid and reduce harm, then create or enhance habitat on the development site itself.</li>
+  <li><b>Off-site units next.</b> Buy biodiversity units from a registered gain site elsewhere. Every off-site gain must be recorded on Natural England's biodiversity gain site register and legally secured for at least 30 years.</li>
+  <li><b>Statutory credits last.</b> Buy credits from the government only if neither of the above is possible. They are priced deliberately high.</li>
+ </ol>
+ <h2>How units are measured</h2>
+ <p>An ecologist measures your site's habitats with the <b>statutory biodiversity metric</b>. It produces three separate kinds of unit, which can't be added together or swapped for each other:</p>
+ <ul><li><b>Area habitat units</b>: grassland, woodland, heath, wetland and so on.</li><li><b>Hedgerow units.</b></li><li><b>Watercourse units</b>: rivers, streams and ditches.</li></ul>
+ <p>Trading rules also apply. Losing a high-distinctiveness habitat generally has to be made up with the same habitat type, while lower-value habitats can be replaced with the same or better.</p>
+ <h2>Why location matters: the spatial risk multiplier</h2>
+ <p>Off-site units count for less the further the gain site is from your development. The metric applies a multiplier:</p>
+ <table class="stack"><thead><tr><th>Where the gain site is</th><th>Multiplier</th><th>Units you'd need for 1 unit of gain</th></tr></thead><tbody>
+  <tr><td>In the same local planning authority (LPA) <i>or</i> the same National Character Area (NCA) as your development</td><td class="n">1.0</td><td class="n">1</td></tr>
+  <tr><td>In a neighbouring LPA or NCA</td><td class="n">0.75</td><td class="n">about 1.33</td></tr>
+  <tr><td>Further away</td><td class="n">0.5</td><td class="n">2</td></tr>
+ </tbody></table>
+ <p>Watercourse units use river catchments instead: a gain site in the same <b>waterbody catchment</b> as your development counts in full (1.0), one elsewhere in the same <b>operational catchment</b> counts at 0.75, and anything further counts at 0.5. The map works these out too. Buying close by is usually cheaper overall. <a href="#map">Search the map by postcode</a> to see the multiplier for every registered gain site, worked out from official planning authority and National Character Area boundaries.</p>
+ <h2>Statutory credit prices (the last resort)</h2>
+ <p>Statutory credits are sold by the government. You need two credits for every unit of gain, which keeps them more expensive than buying units on the open market.</p>
+ <table class="stack"><thead><tr><th>Tier</th><th>Examples</th><th>Price per credit</th></tr></thead><tbody>
+  <tr><td>A1</td><td>Low-distinctiveness habitats; medium grassland, cropland, heath and scrub</td><td class="n">£42,000</td></tr>
+  <tr><td>A2</td><td>Medium woodland; high lowland heath and calcareous grassland</td><td class="n">£48,000</td></tr>
+  <tr><td>A3</td><td>High wet woodland, upland birchwoods, littoral mud</td><td class="n">£66,000</td></tr>
+  <tr><td>A4</td><td>Medium ponds and reservoirs; high saltmarsh, native pinewood</td><td class="n">£125,000</td></tr>
+  <tr><td>A5</td><td>High-distinctiveness lakes</td><td class="n">£650,000</td></tr>
+  <tr><td>H</td><td>Hedgerows</td><td class="n">£44,000</td></tr>
+  <tr><td>W</td><td>Watercourses</td><td class="n">£230,000</td></tr>
+ </tbody></table>
+ <p class="src">Sources: GOV.UK, <a href="https://www.gov.uk/guidance/statutory-biodiversity-credit-prices">Statutory biodiversity credit prices</a> (page updated 3 November 2026); <a href="https://assets.publishing.service.gov.uk/media/6ae362e883b993d8d93eb7aa/The_Statutory_Biodiversity_Metric_-_User_Guide_-_November_2026.pdf">Statutory Biodiversity Metric user guide, November 2026</a>, Table 9; <a href="https://www.gov.uk/guidance/search-the-biodiversity-gain-sites-register">Biodiversity gain sites register</a>. This page is a summary, not planning or legal advice. Your ecologist's metric calculation and your planning authority decide what applies to your site.</p>
+</div></section>
+
+<section class="view read" id="v-carbon" aria-label="Carbon units guide"><div class="hero"><svg aria-hidden="true"><use href="#contours"/></svg><div class="in"><h1>UK carbon units, explained</h1></div></div>
+<div class="col">
+ <p>UK land-based carbon units come mainly from two codes, both recorded on the UK Land Carbon Registry run by S&amp;P Global:</p>
+ <ul><li><b>Woodland Carbon Code</b>: new woodland. Managed by Scottish Forestry on behalf of the UK forestry authorities.</li><li><b>Peatland Code</b>: peatland restoration. Run by the IUCN UK Peatland Programme.</li></ul>
+ <p>One unit is one tonne of carbon dioxide equivalent. Buying them is voluntary. They don't count towards biodiversity net gain.</p>
+ <h2>Forecast units and verified units</h2>
+ <p>This is the most important distinction for a buyer.</p>
+ <ul>
+  <li><b>Pending Issuance Units (PIUs)</b> are forecasts. A project receives them once its plan has been independently <b>validated</b>. They represent carbon the woodland is expected to capture in future.</li>
+  <li><b>Woodland Carbon Units (WCUs)</b> are verified. Carbon actually captured is checked by an independent body, first around five years after planting and then about every ten years. Verified PIUs are then converted into WCUs.</li>
+ </ul>
+ <p>Most of the market is still forecast. At 31 March 2026 the Woodland Carbon Code registry held about <b>14.2 million PIUs</b> against about <b>12,700 WCUs</b>. That is why the map separates verified projects from validated ones.</p>
+ <h2>Where the government stands</h2>
+ <p>In November 2026 the UK government named the Integrity Council for the Voluntary Carbon Market's Core Carbon Principles (CCPs) and the Paris Agreement Crediting Mechanism as the key benchmarks for high-integrity carbon credits. The Woodland Carbon Code entered full assessment against the CCPs in March 2026. At the time of writing, that assessment hasn't concluded. For nature markets, the government is backing the BSI Nature Investment Standards, published in 2025 and 2026.</p>
+ <p class="src">Sources: <a href="https://www.woodlandcarboncode.org.uk/statistics">Woodland Carbon Code statistics</a>; <a href="https://www.woodlandcarboncode.org.uk/news-events/world-first-woodland-carbon-code">Woodland Carbon Code, 23 March 2026</a>; <a href="https://www.gov.uk/government/consultations/voluntary-carbon-and-nature-markets-raising-integrity/outcome/voluntary-carbon-and-nature-markets-raising-integrity-government-response-accessible-webpage">Voluntary carbon and nature markets: government response, November 2026</a>; <a href="https://www.gov.uk/government/publications/nature-investment-standards/the-bsi-nature-investment-standards">BSI Nature Investment Standards</a>; <a href="https://www.iucn-uk-peatlandprogramme.org/peatland-code/peatland-code-registry">Peatland Code registry</a>.</p>
+</div></section>
+
+<section class="view read" id="v-buying" aria-label="How to buy"><div class="hero"><svg aria-hidden="true"><use href="#contours"/></svg><div class="in"><h1>How to buy units from a project</h1></div></div>
+<div class="col">
+ <ol>
+  <li><b>Find a project on the map</b> near you, or one that fits what you want to support.</li>
+  <li><b>Open its registry record</b> using the link in the project panel. The official UK Land Carbon Registry page shows the account holder (usually the project developer or a broker), the project documents and its unit holdings.</li>
+  <li><b>Go through a broker or marketplace, or approach the seller.</b> Most companies buy through a broker or marketplace, which can check availability across many projects, carry out its own due diligence, build a balanced portfolio, and handle contracts, transfer, retirement and claims. Companies with in-house expertise sometimes approach the account holder named on the registry. Prices are agreed privately and aren't published.</li>
+  <li><b>Check before you pay.</b> Confirm the unit type (forecast PIUs or verified WCUs), the vintage, and that the units will be transferred or retired in your name on the registry.</li>
+ </ol>
+ <div class="callout">A project being on this map doesn't mean it still has units for sale. A broker or marketplace, the seller, or the registry can confirm availability.</div>
+ <h2>Buying biodiversity units</h2>
+ <ol>
+  <li><b>Search your development's postcode</b> on the map. Gain sites in your planning authority or National Character Area count in full.</li>
+  <li><b>Open the site's register record</b> to see which habitats it is creating or enhancing. BNG trading rules mean you often need the same type of habitat you are losing.</li>
+  <li><b>Contact the seller.</b> Where the register names a responsible body (a conservation covenant holder), they can tell you who sells the units. Where it names a planning authority, the site is secured through a planning agreement with that council, which can point you to the landowner or broker.</li>
+  <li><b>Get the allocation recorded.</b> The units must be allocated to your development on the register before you rely on them.</li>
+ </ol>
+ <p>For biodiversity net gain, off-site units must come from a site on Natural England's <a href="https://www.gov.uk/guidance/search-the-biodiversity-gain-sites-register">biodiversity gain sites register</a>, and the allocation to your development must be recorded there.</p>
+</div></section>
+
+<section class="view read" id="v-method" aria-label="Method and sources"><div class="hero"><svg aria-hidden="true"><use href="#contours"/></svg><div class="in"><h1>Method and sources</h1></div></div>
+<div class="col">
+ <h2>What's on the map</h2>
+ <p>Every biodiversity gain site on Natural England's register that hasn't been removed, and Woodland Carbon Code projects whose registry status is <b>Validated</b> or <b>Verified</b>. Projects still under development are left out, because they have no units yet. So are projects the registry records as not delivered.</p>
+ <h2>What the colours mean</h2>
+ <p>Each colour is the project's status exactly as recorded in the official data. No other judgement is added. The map doesn't score, rank or rate projects, developers or landowners, and it doesn't measure environmental impact.</p>
+ <table class="stack"><thead><tr><th>Colour</th><th>Registry status</th><th>What it means</th></tr></thead><tbody>
+  <tr><td><span class="dot" style="background:var(--moss)"></span> Dark green</td><td>Verified</td><td>An independent verification body has checked the carbon captured so far.</td></tr>
+  <tr><td><span class="dot" style="background:var(--sap)"></span> Sap green</td><td>Validated</td><td>An independent validation body has checked the project plan and forecast. Units are forecasts (PIUs).</td></tr>
+  <tr><td><span class="dot" style="background:var(--bng)"></span> Blue</td><td>Registered gain site</td><td>On Natural England's statutory register. After a postcode search, the shade shows the spatial risk multiplier for your site: dark blue 1.0, mid blue 0.75, pale blue 0.5. This is a calculation from official boundaries, not a judgement about the site.</td></tr>
+ </tbody></table>
+ <h2>Data</h2>
+ <ul>
+  <li><b>Biodiversity gain sites</b>: Natural England's statutory biodiversity gain site register, collected from its public search on the date shown below (reference, grid reference, and the planning authority or responsible body). Sites marked as removed are left out. Licensed under the Open Government Licence, © Natural England.</li>
+  <li><b>River catchments</b>: Environment Agency Water Framework Directive river waterbody catchments and surface water operational catchments (cycle 2), published by Defra under the Open Government Licence. Current cycle 3 boundaries may differ slightly in places.</li>
+  <li><b>Planning authority boundaries</b>: Office for National Statistics, Local Planning Authorities (January 2026), generalised. <b>National Character Areas</b>: Natural England. Both under the Open Government Licence, used to work out the spatial risk multiplier.</li>
+  <li><b>Woodland Carbon Code projects</b>: Forestry Commission, "Woodland Carbon Code Projects" feature service, read live each time the page loads. Open Government Licence. The Forestry Commission says it's updated alongside the quarterly statistics.</li>
+  <li><b>Postcode search</b>: <a href="https://postcodes.io">postcodes.io</a>, built on Ordnance Survey, Royal Mail and ONS open data. Distances are straight-line distances from the postcode to the centre of each project.</li>
+  <li><b>Base maps</b>: Esri Light Gray Canvas and World Imagery, © Esri and its data providers, including © OpenStreetMap contributors.</li>
+ </ul>
+ <h2>Known gaps</h2>
+ <ul>
+  <li>Peatland Code projects and nutrient credits aren't yet shown.</li>
+  <li>Gain sites are plotted at their register grid reference, which for some sites is accurate only to 1 km. Habitat types and unit availability are on each site's register record, not yet on this map.</li>
+  <li>Watercourse spatial risk uses cycle 2 river catchment boundaries, which may differ slightly from the current cycle 3 boundaries.</li>
+  <li>The map shows status, not unit availability. Ask a broker or marketplace, the seller, or check the registry.</li>
+  <li>The open dataset may lag the registry by a few weeks.</li>
+ </ul>
+ <p class="note" id="asof"></p>
+</div></section>
+
+<section class="view read" id="v-legal" aria-label="About and legal"><div class="hero"><svg aria-hidden="true"><use href="#contours"/></svg><div class="in"><h1>About and legal</h1></div></div>
+<div class="col">
+ <h2>About</h2>
+ <p>An independent, non-commercial project by Ed Burges Watson. It makes the UK's official nature market registers easier to search and understand. It isn't affiliated with any government body, registry, code, developer or broker, and earns nothing from any of them.</p>
+ <h2>Disclaimer</h2>
+ <p>Project information is reproduced from official public sources as at the date shown, and may have changed since. Colours show registry status only. They are not a rating, ranking or assessment of the quality, integrity or impact of any project or organisation. Nothing on this site is investment, financial, legal, planning or purchasing advice. Always check the official registry and take your own professional advice before buying or relying on any unit.</p>
+ <h2>Corrections</h2>
+ <p>If anything here is wrong or out of date, it will be corrected promptly once the official record confirms it. A corrections contact and a change log will be published here before public launch.</p>
+ <h2>Attribution</h2>
+ <p>Contains, or is based on, information supplied by the Forestry Commission. © Crown copyright and database right 2026 Ordnance Survey AC0000814847. Licensed under the Open Government Licence v3.0.</p>
+ <p>Biodiversity gain site data © Natural England 2024–2026, Open Government Licence. Planning authority boundaries: source Office for National Statistics, licensed under the Open Government Licence v3.0; contains OS data © Crown copyright and database right 2026. National Character Areas © Natural England, Open Government Licence.</p>
+ <p>Postcode data: contains OS data © Crown copyright and database right; contains Royal Mail data © Royal Mail copyright and database right; source: Office for National Statistics, licensed under the Open Government Licence v3.0.</p>
+ <p>Base map and imagery © Esri and its data providers, including HERE, Garmin and © OpenStreetMap contributors.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+</main>
+
+<footer><span>Data: Natural England, Forestry Commission, ONS (Open Government Licence). Not a rating of any project or organisation. Not advice.</span><a href="#legal">About and legal</a></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script id="bngdata" type="application/json">{"source":"Natural England Biodiversity Gain Site Register","retrieved":"2026-12-09","count":440,"sites":[{"ref":"BGS-030326001","grid":"SU4936344562","lat":51.19815,"lon":-1.2949,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-261125001","grid":"SE65593811","lat":53.83516,"lon":-1.00474,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-201126001","grid":"NZ20011996","lat":54.57451,"lon":-1.6919,"body":"Darlington LPA","lpa":true},{"ref":"BGS-100726004","grid":"SD86814528","lat":53.90356,"lon":-2.20216,"body":"The Land Trust","lpa":false},{"ref":"BGS-190326002","grid":"SP17573467","lat":52.01023,"lon":-1.74535,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-260626001","grid":"TA04900536","lat":53.53447,"lon":-0.41867,"body":"West Lindsey LPA, North Lincolnshire LPA","lpa":true},{"ref":"BGS-290825003","grid":"SO730674","lat":52.3045,"lon":-2.39667,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100225001","grid":"TM1708798161","lat":52.53802,"lon":1.19963,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100926002","grid":"TL0646315547","lat":51.82841,"lon":-0.4565,"body":"On Nature","lpa":false},{"ref":"BGS-020625001","grid":"ST8073728213","lat":51.05294,"lon":-2.27619,"body":"Dorset LPA","lpa":true},{"ref":"BGS-120625003","grid":"SP7906800688","lat":51.69938,"lon":-0.85731,"body":"The Lifescape Project","lpa":false},{"ref":"BGS-170326001","grid":"NZ196955","lat":55.25374,"lon":-1.69242,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-040725001","grid":"SU6508975226","lat":51.47227,"lon":-1.06426,"body":"West Berkshire LPA","lpa":true},{"ref":"BGS-290926001","grid":"SE788472","lat":53.91541,"lon":-0.80102,"body":"East Riding of Yorkshire LPA","lpa":true},{"ref":"BGS-161026001","grid":"TL6908086915","lat":52.45402,"lon":0.48687,"body":"The Lifescape Project","lpa":false},{"ref":"BGS-160726003","grid":"ST4606237234","lat":51.13183,"lon":-2.77222,"body":"Plantlife International","lpa":false},{"ref":"BGS-050924001","grid":"TL5425054800","lat":52.16991,"lon":0.2541,"body":"South Cambridgeshire LPA","lpa":true},{"ref":"BGS-260226001","grid":"SJ4499570572","lat":53.22933,"lon":-2.82543,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-250925001","grid":"SO4255098411","lat":52.58047,"lon":-2.84927,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-110226002","grid":"SV914119","lat":49.92791,"lon":-6.3008,"body":"Isles of Scilly LPA","lpa":true},{"ref":"BGS-110225002","grid":"TL122364","lat":52.01513,"lon":-0.36576,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-111024001","grid":"ST9909405332","lat":50.84751,"lon":-2.01423,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-171225001","grid":"TL0272110768","lat":51.78616,"lon":-0.5122,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-020126002","grid":"TQ155217","lat":50.98357,"lon":-0.35523,"body":"The Lifescape Project","lpa":false},{"ref":"BGS-140725001","grid":"SP4143854775","lat":52.18967,"lon":-1.39525,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-280225001","grid":"TQ54890629","lat":50.83546,"lon":0.19834,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-050924002","grid":"SK2828996646","lat":53.46581,"lon":-1.57534,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-250425001","grid":"TQ8642512359","lat":50.88065,"lon":0.64874,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-090425001","grid":"SP7714188041","lat":52.48485,"lon":-0.86545,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-120226001","grid":"SP156379","lat":52.03973,"lon":-1.77325,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-170524001","grid":"TL5224252729","lat":52.15186,"lon":0.22384,"body":"South Cambridgeshire LPA","lpa":true},{"ref":"BGS-170826001","grid":"SP456594","lat":52.23136,"lon":-1.33302,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-270625001","grid":"TQ430480","lat":51.21374,"lon":0.04671,"body":"Sevenoaks LPA","lpa":true},{"ref":"BGS-120126001","grid":"SK3877993367","lat":53.43567,"lon":-1.41774,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-040924003","grid":"SO749615","lat":52.25155,"lon":-2.36836,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-290726001","grid":"TF0844075700","lat":53.26722,"lon":-0.37554,"body":"West Lindsey LPA","lpa":true},{"ref":"BGS-120526002","grid":"SD85081228","lat":53.60691,"lon":-2.22689,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-201225001","grid":"SK83846113","lat":53.14078,"lon":-0.74802,"body":"On Nature","lpa":false},{"ref":"BGS-200225001","grid":"TL709971","lat":52.54536,"lon":0.5196,"body":"The Lifescape Project","lpa":false},{"ref":"BGS-021024005","grid":"SD6729411664","lat":53.60052,"lon":-2.49568,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-150925001","grid":"SP4227337412","lat":52.03352,"lon":-1.38519,"body":"Cherwell LPA","lpa":true},{"ref":"BGS-020625002","grid":"TL1664564525","lat":52.26653,"lon":-0.29212,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-220425001","grid":"NZ2096572381","lat":55.0455,"lon":-1.67343,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-160725001","grid":"ST084245","lat":51.01302,"lon":-3.30642,"body":"Somerset LPA","lpa":true},{"ref":"BGS-240725001","grid":"TL492423","lat":52.05943,"lon":0.17559,"body":"South Cambridgeshire LPA","lpa":true},{"ref":"BGS-130526001","grid":"SJ9694785820","lat":53.36924,"lon":-2.04734,"body":"On Nature","lpa":false},{"ref":"BGS-160725002","grid":"SP825191","lat":51.86483,"lon":-0.80256,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-181125002","grid":"ST4337552978","lat":51.27313,"lon":-2.81311,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-200225002","grid":"ST5037069945","lat":51.42633,"lon":-2.71521,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-210726003","grid":"SU5154111710","lat":50.90258,"lon":-1.26839,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-140926001","grid":"SU730206","lat":50.98063,"lon":-0.96078,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-270225001","grid":"SP0099537657","lat":52.03732,"lon":-1.9869,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-240126001","grid":"SE872300","lat":53.75951,"lon":-0.67805,"body":"East Riding of Yorkshire LPA","lpa":true},{"ref":"BGS-170326002","grid":"TQ5844573519","lat":51.43852,"lon":0.27827,"body":"Dartford LPA, Kent County Council","lpa":true},{"ref":"BGS-150825001","grid":"NZ430424","lat":54.77513,"lon":-1.33229,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-240225002","grid":"SX462579","lat":50.40126,"lon":-4.16478,"body":"Plymouth LPA","lpa":true},{"ref":"BGS-021025002","grid":"TQ45676200","lat":51.33848,"lon":0.08995,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-240326001","grid":"NZ3963110201","lat":54.48562,"lon":-1.38978,"body":"North Yorkshire LPA","lpa":true},{"ref":"BGS-241025001","grid":"TL0952387120","lat":52.47104,"lon":-0.38907,"body":"North Northamptonshire LPA","lpa":true},{"ref":"BGS-140525001","grid":"SK4580879543","lat":53.31086,"lon":-1.31394,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-120925003","grid":"SX709600","lat":50.42609,"lon":-3.81815,"body":"South Hams LPA, Devon County Council","lpa":true},{"ref":"BGS-290126003","grid":"SJ5718086944","lat":53.37761,"lon":-2.64512,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-230626001","grid":"SE0899047757","lat":53.92587,"lon":-1.86458,"body":"Bradford LPA","lpa":true},{"ref":"BGS-290126002","grid":"SJ5973090103","lat":53.4062,"lon":-2.6072,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-051225001","grid":"NU22882628","lat":55.52977,"lon":-1.63902,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-010426003","grid":"SP291855","lat":52.46712,"lon":-1.57234,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-050825002","grid":"SX8275985856","lat":50.66055,"lon":-3.6601,"body":"Dartmoor National Park LPA","lpa":true},{"ref":"BGS-260126002","grid":"SP174158","lat":51.84098,"lon":-1.74812,"body":"Cotswold LPA","lpa":true},{"ref":"BGS-170926001","grid":"TQ706952","lat":51.63018,"lon":0.46422,"body":"Fera Science","lpa":false},{"ref":"BGS-080925001","grid":"TL6809435027","lat":51.98827,"lon":0.44661,"body":"Braintree LPA","lpa":true},{"ref":"BGS-240826001","grid":"SP7259106920","lat":51.75628,"lon":-0.94971,"body":"Plantlife International","lpa":false},{"ref":"BGS-191225001","grid":"SE1400049700","lat":53.94323,"lon":-1.7882,"body":"North Yorkshire LPA","lpa":true},{"ref":"BGS-150726001","grid":"SU9319317809","lat":50.95219,"lon":-0.67463,"body":"Chichester LPA, South Downs National Park LPA","lpa":true},{"ref":"BGS-200825002","grid":"SE51358328","lat":54.24269,"lon":-1.21347,"body":"Ryedale LPA, North Yorkshire LPA","lpa":true},{"ref":"BGS-210726002","grid":"SP257454","lat":52.10679,"lon":-1.62544,"body":"Warwickshire County Council","lpa":true},{"ref":"BGS-020126001","grid":"SU23565293","lat":51.27508,"lon":-1.66356,"body":"Wiltshire LPA","lpa":true},{"ref":"BGS-211026001","grid":"TL099378","lat":52.02817,"lon":-0.39881,"body":"Central Bedfordshire LPA","lpa":true},{"ref":"BGS-240626002","grid":"SD4703818591","lat":53.66111,"lon":-2.80293,"body":"Chorley LPA","lpa":true},{"ref":"BGS-130726001","grid":"SU8902227891","lat":51.04349,"lon":-0.73153,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-160525001","grid":"NU0661340680","lat":55.6596,"lon":-1.89645,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-250226001","grid":"SD9134700826","lat":53.50406,"lon":-2.13192,"body":"Oldham LPA","lpa":true},{"ref":"BGS-011025002","grid":"SU4609384178","lat":51.55462,"lon":-1.33657,"body":"Vale of White Horse LPA","lpa":true},{"ref":"BGS-211025001","grid":"TF7163619153","lat":52.74276,"lon":0.54115,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-040326001","grid":"SP4067623507","lat":51.90862,"lon":-1.41011,"body":"West Oxfordshire LPA","lpa":true},{"ref":"BGS-251024001","grid":"SP63059601","lat":52.55833,"lon":-1.07134,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-030726001","grid":"NT971498","lat":55.74203,"lon":-2.04696,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-120625002","grid":"SX5162555482","lat":50.38047,"lon":-4.08822,"body":"Plymouth LPA","lpa":true},{"ref":"BGS-031024001","grid":"SK9800728303","lat":52.84333,"lon":-0.54631,"body":"South Kesteven LPA","lpa":true},{"ref":"BGS-270326001","grid":"ST1995006475","lat":50.85224,"lon":-3.13854,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-071026001","grid":"TA0917651757","lat":53.95041,"lon":-0.33789,"body":"The Land Trust","lpa":false},{"ref":"BGS-300925001","grid":"SU9671135803","lat":51.11337,"lon":-0.61977,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-201026002","grid":"SU17440130","lat":50.81104,"lon":-1.75377,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-270825002","grid":"ST546197","lat":50.97537,"lon":-2.64731,"body":"South Somerset LPA","lpa":true},{"ref":"BGS-281024001","grid":"TQ3340332326","lat":51.07477,"lon":-0.09714,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-240426004","grid":"SO7828215353","lat":51.83636,"lon":-2.3166,"body":"Stroud LPA","lpa":true},{"ref":"BGS-150526003","grid":"SJ7469083198","lat":53.34507,"lon":-2.38162,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-280126002","grid":"SJ69016030","lat":53.13899,"lon":-2.46463,"body":"Cheshire East LPA","lpa":true},{"ref":"BGS-281125001","grid":"ST165315","lat":51.07718,"lon":-3.1926,"body":"Somerset LPA","lpa":true},{"ref":"BGS-280426002","grid":"TM042324","lat":51.95302,"lon":0.97093,"body":"Colchester LPA","lpa":true},{"ref":"BGS-120826001","grid":"SU2399022817","lat":51.00425,"lon":-1.65946,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-230126002","grid":"SP9346330080","lat":51.96136,"lon":-0.64115,"body":"Central Bedfordshire LPA","lpa":true},{"ref":"BGS-130826001","grid":"NY895947","lat":55.24683,"lon":-2.16591,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-290725002","grid":"NY8789938813","lat":54.74414,"lon":-2.18949,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-110326004","grid":"TL96010892","lat":51.74473,"lon":0.83792,"body":"Maldon LPA","lpa":true},{"ref":"BGS-290224001","grid":"TQ389110","lat":50.88224,"lon":-0.02614,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-201125001","grid":"SE3441","lat":53.86857,"lon":-1.47683,"body":"Leeds LPA","lpa":true},{"ref":"BGS-040926001","grid":"ST9654129252","lat":51.0626,"lon":-2.05073,"body":"Wiltshire LPA","lpa":true},{"ref":"BGS-130225001","grid":"TQ23153911","lat":51.13807,"lon":-0.24104,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-291025001","grid":"NY9213685035","lat":55.15958,"lon":-2.12495,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-260526002","grid":"TL282794","lat":52.39805,"lon":-0.11647,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-280826002","grid":"SE2862024184","lat":53.7133,"lon":-1.56784,"body":"On Nature","lpa":false},{"ref":"BGS-140526002","grid":"SE2490779093","lat":54.20698,"lon":-1.61963,"body":"North Yorkshire LPA","lpa":true},{"ref":"BGS-110326003","grid":"TQ751868","lat":51.55335,"lon":0.52498,"body":"Basildon LPA","lpa":true},{"ref":"BGS-301025002","grid":"ST6501363058","lat":51.3655,"lon":-2.50393,"body":"Bath and North East Somerset LPA","lpa":true},{"ref":"BGS-080925002","grid":"TG018111","lat":52.66048,"lon":0.98321,"body":"Breckland LPA","lpa":true},{"ref":"BGS-250625001","grid":"SE519663","lat":54.09044,"lon":-1.20726,"body":"On Nature","lpa":false},{"ref":"BGS-010825001","grid":"TQ2395199722","lat":51.68259,"lon":-0.20849,"body":"Hertsmere LPA","lpa":true},{"ref":"BGS-271025002","grid":"TQ43764118","lat":51.15187,"lon":0.05419,"body":"Sevenoaks LPA","lpa":true},{"ref":"BGS-280726001","grid":"TQ390105","lat":50.87772,"lon":-0.02491,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-040726001","grid":"SO368814","lat":52.42737,"lon":-2.93016,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-020426002","grid":"NZ20189774","lat":55.27344,"lon":-1.68384,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-090426001","grid":"SP2467537823","lat":52.03827,"lon":-1.64168,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-240225001","grid":"NZ32464820","lat":54.82764,"lon":-1.49619,"body":"Sunderland LPA","lpa":true},{"ref":"BGS-120925001","grid":"TL68253411","lat":51.98002,"lon":0.4485,"body":"Braintree LPA","lpa":true},{"ref":"BGS-130126001","grid":"SP458922","lat":52.5262,"lon":-1.32562,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-190526001","grid":"SU548308","lat":51.07436,"lon":-1.21846,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-090725001","grid":"SK10800968","lat":52.68475,"lon":-1.8416,"body":"Lichfield LPA","lpa":true},{"ref":"BGS-310125001","grid":"TG36480320","lat":52.57521,"lon":1.4887,"body":"The Broads Authority LPA","lpa":true},{"ref":"BGS-060625001","grid":"SP64289633","lat":52.56106,"lon":-1.05314,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100326001","grid":"TR353559","lat":51.25412,"lon":1.37141,"body":"Dover LPA","lpa":true},{"ref":"BGS-040926002","grid":"NZ1415810735","lat":54.49176,"lon":-1.78294,"body":"On Nature","lpa":false},{"ref":"BGS-191125001","grid":"SE4674809928","lat":53.58387,"lon":-1.29533,"body":"Wakefield LPA","lpa":true},{"ref":"BGS-270126001","grid":"TL9461079808","lat":52.38172,"lon":0.85797,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-201224001","grid":"ST193316","lat":51.07848,"lon":-3.15266,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-150725002","grid":"TG1488608672","lat":52.63324,"lon":1.17404,"body":"South Norfolk LPA","lpa":true},{"ref":"BGS-060326001","grid":"SE0666244981","lat":53.90096,"lon":-1.90009,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-020524001","grid":"SP3620900402","lat":51.7012,"lon":-1.47745,"body":"Vale of White Horse LPA","lpa":true},{"ref":"BGS-300525002","grid":"SK356499","lat":53.04563,"lon":-1.46969,"body":"Amber Valley LPA","lpa":true},{"ref":"BGS-270825001","grid":"TQ0269193573","lat":51.63161,"lon":-0.51769,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-091024001","grid":"NZ5603514510","lat":54.52279,"lon":-1.13579,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-130326002","grid":"TF6642229540","lat":52.83767,"lon":0.46927,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-280126004","grid":"ST382661","lat":51.39101,"lon":-2.88886,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-170726004","grid":"TF074150","lat":52.72244,"lon":-0.41052,"body":"South Kesteven LPA","lpa":true},{"ref":"BGS-080526001","grid":"TM43028373","lat":52.39763,"lon":1.57082,"body":"East Suffolk LPA","lpa":true},{"ref":"BGS-230625001","grid":"NZ316222","lat":54.59445,"lon":-1.51168,"body":"Darlington LPA","lpa":true},{"ref":"BGS-190826003","grid":"SU051584","lat":51.32513,"lon":-1.92748,"body":"Fera Science","lpa":false},{"ref":"BGS-290825001","grid":"SU40588113","lat":51.52767,"lon":-1.41636,"body":"West Berkshire LPA","lpa":true},{"ref":"BGS-121125001","grid":"SU378910","lat":51.61701,"lon":-1.45472,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-170624001","grid":"SK388758","lat":53.27821,"lon":-1.41883,"body":"Chesterfield LPA","lpa":true},{"ref":"BGS-010526001","grid":"SU9229848128","lat":51.2249,"lon":-0.67963,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-060325001","grid":"TQ001409","lat":51.15905,"lon":-0.56923,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-270526001","grid":"TL6335556805","lat":52.18531,"lon":0.38808,"body":"East Cambridgeshire LPA","lpa":true},{"ref":"BGS-280725002","grid":"SD681113","lat":53.59774,"lon":-2.48272,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-120226002","grid":"SU3663133031","lat":51.09543,"lon":-1.47828,"body":"The Lifescape Project","lpa":false},{"ref":"BGS-090726001","grid":"TM269468","lat":52.07348,"lon":1.31024,"body":"East Suffolk LPA","lpa":true},{"ref":"BGS-230724002","grid":"ST049156","lat":50.93244,"lon":-3.35397,"body":"Mid Devon LPA","lpa":true},{"ref":"BGS-100726002","grid":"TL2535632642","lat":51.97811,"lon":-0.17627,"body":"North Hertfordshire LPA","lpa":true},{"ref":"BGS-141024001","grid":"SP736061","lat":51.74921,"lon":-0.93454,"body":"South Oxfordshire LPA","lpa":true},{"ref":"BGS-050126002","grid":"SJ6798445500","lat":53.00585,"lon":-2.47856,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-090726002","grid":"SO83142784","lat":51.94884,"lon":-2.24664,"body":"Tewkesbury LPA","lpa":true},{"ref":"BGS-230626003","grid":"TA04740887","lat":53.56604,"lon":-0.41991,"body":"North Lincolnshire LPA","lpa":true},{"ref":"BGS-230125001","grid":"SE426092","lat":53.57812,"lon":-1.35733,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-041125001","grid":"SU547582","lat":51.32073,"lon":-1.21572,"body":"Basingstoke and Deane LPA","lpa":true},{"ref":"BGS-280426001","grid":"SE607033","lat":53.52331,"lon":-1.08514,"body":"Barnsley Metropolitan Borough Council","lpa":true},{"ref":"BGS-060526003","grid":"NZ1474542272","lat":54.77516,"lon":-1.7723,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-260625001","grid":"NZ5304813829","lat":54.517,"lon":-1.18205,"body":"Middlesbrough LPA","lpa":true},{"ref":"BGS-251025001","grid":"NZ22755445","lat":54.88433,"lon":-1.64684,"body":"Plantlife International","lpa":false},{"ref":"BGS-171125001","grid":"SP2239356329","lat":52.20474,"lon":-1.67373,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-230926001","grid":"NZ398101","lat":54.48514,"lon":-1.38641,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-110226001","grid":"TM03711310","lat":51.77952,"lon":0.95175,"body":"Colchester LPA","lpa":true},{"ref":"BGS-240626001","grid":"SD770114","lat":53.59911,"lon":-2.34826,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-191124001","grid":"TQ5326720367","lat":50.96235,"lon":0.18115,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-171224001","grid":"SK0999765071","lat":53.18265,"lon":-1.85186,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-140225001","grid":"SE24444945","lat":53.94064,"lon":-1.6291,"body":"North Yorkshire LPA","lpa":true},{"ref":"BGS-080324001","grid":"SX9165394606","lat":50.74093,"lon":-3.53689,"body":"Exeter LPA","lpa":true},{"ref":"BGS-170725002","grid":"SX711596","lat":50.42254,"lon":-3.8152,"body":"South Hams LPA","lpa":true},{"ref":"BGS-171125002","grid":"ST5431156504","lat":51.30581,"lon":-2.6568,"body":"Bath and North East Somerset LPA","lpa":true},{"ref":"BGS-060226001","grid":"TF9226943255","lat":52.95221,"lon":0.86061,"body":"North Norfolk LPA","lpa":true},{"ref":"BGS-090326001","grid":"SW7204423263","lat":50.0657,"lon":-5.18664,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-280725001","grid":"TG3085108124","lat":52.62177,"lon":1.40915,"body":"Broadland LPA","lpa":true},{"ref":"BGS-150424001","grid":"SP6958906762","lat":51.75524,"lon":-0.99323,"body":"Buckinghamshire LPA","lpa":true},{"ref":"BGS-250826002","grid":"NZ19152401","lat":54.61094,"lon":-1.70494,"body":"Fera Science","lpa":false},{"ref":"BGS-030625001","grid":"ST588368","lat":51.12944,"lon":-2.58944,"body":"Somerset LPA","lpa":true},{"ref":"BGS-100426003","grid":"SE2115189939","lat":54.30463,"lon":-1.67645,"body":"On Nature","lpa":false},{"ref":"BGS-300426002","grid":"SK2715589077","lat":53.39783,"lon":-1.59307,"body":"On Nature","lpa":false},{"ref":"BGS-150725001","grid":"SP6634004820","lat":51.73817,"lon":-1.04066,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-120426001","grid":"NT9507444201","lat":55.69126,"lon":-2.07991,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-090126002","grid":"TL031840","lat":52.44469,"lon":-0.48381,"body":"North Northamptonshire LPA","lpa":true},{"ref":"BGS-041225001","grid":"TL0225318941","lat":51.8597,"lon":-0.51657,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-220825001","grid":"SU8824272682","lat":51.44627,"lon":-0.73162,"body":"Bracknell Forest LPA","lpa":true},{"ref":"BGS-090725002","grid":"SK04970989","lat":52.68672,"lon":-1.92784,"body":"Lichfield LPA","lpa":true},{"ref":"BGS-300625001","grid":"SU9168609719","lat":50.87971,"lon":-0.69811,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-051026002","grid":"SK0106091223","lat":53.41781,"lon":-1.98551,"body":"The Land Trust","lpa":false},{"ref":"BGS-160226001","grid":"SE7587814227","lat":53.6191,"lon":-0.85436,"body":"North Lincolnshire LPA","lpa":true},{"ref":"BGS-190726001","grid":"SO53074203","lat":52.07468,"lon":-2.68607,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-220925001","grid":"SK902704","lat":53.22344,"lon":-0.64967,"body":"North Kesteven LPA","lpa":true},{"ref":"BGS-011025001","grid":"SE430271","lat":53.73896,"lon":-1.34882,"body":"Leeds LPA","lpa":true},{"ref":"BGS-280826001","grid":"SE2808624001","lat":53.71168,"lon":-1.57595,"body":"On Nature","lpa":false},{"ref":"BGS-160426002","grid":"SD2013363677","lat":54.06283,"lon":-3.22174,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-180626001","grid":"SP986823","lat":52.43024,"lon":-0.55049,"body":"The Lifescape Project","lpa":false},{"ref":"BGS-300625002","grid":"SD743351","lat":53.812,"lon":-2.39103,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-060225001","grid":"ST996768","lat":51.4906,"lon":-2.00643,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-110326002","grid":"SP887305","lat":51.96635,"lon":-0.70961,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-110926001","grid":"TM00814816","lat":52.09537,"lon":0.93022,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-250924001","grid":"TF6657436627","lat":52.90127,"lon":0.47514,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-230126001","grid":"SU1653595356","lat":51.65676,"lon":-1.76236,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-190626002","grid":"SP9957801052","lat":51.69939,"lon":-0.56053,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-170726003","grid":"ST974398","lat":51.1579,"lon":-2.03784,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-130825001","grid":"SE995549","lat":53.98103,"lon":-0.48347,"body":"East Riding of Yorkshire LPA","lpa":true},{"ref":"BGS-010426001","grid":"ST050412","lat":51.16259,"lon":-3.35927,"body":"Somerset LPA","lpa":true},{"ref":"BGS-181125001","grid":"SJ9864677091","lat":53.29079,"lon":-2.02176,"body":"Staffordshire Wildlife Trust","lpa":false},{"ref":"BGS-260526001","grid":"SU9229390783","lat":51.60833,"lon":-0.66861,"body":"Buckinghamshire LPA","lpa":true},{"ref":"BGS-290725001","grid":"TL963144","lat":51.79423,"lon":0.84589,"body":"Colchester LPA","lpa":true},{"ref":"BGS-200726001","grid":"TQ6759697977","lat":51.6556,"lon":0.42145,"body":"On Nature","lpa":false},{"ref":"BGS-090725004","grid":"SK161000","lat":52.59801,"lon":-1.763,"body":"Lichfield LPA","lpa":true},{"ref":"BGS-040325001","grid":"TL634570","lat":52.18747,"lon":0.38958,"body":"East Cambridgeshire LPA","lpa":true},{"ref":"BGS-201026001","grid":"SE3801519437","lat":53.67004,"lon":-1.42608,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-140526003","grid":"ST976259","lat":51.03291,"lon":-2.03489,"body":"Wiltshire LPA","lpa":true},{"ref":"BGS-021024004","grid":"SD67081150","lat":53.59907,"lon":-2.49883,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-231025001","grid":"SK6286685090","lat":53.35896,"lon":-1.05686,"body":"Bassetlaw LPA","lpa":true},{"ref":"BGS-281125002","grid":"ST137199","lat":50.97248,"lon":-3.2298,"body":"Somerset LPA","lpa":true},{"ref":"BGS-290725004","grid":"NZ2171680980","lat":55.12274,"lon":-1.66102,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-210725001","grid":"SK433232","lat":52.80507,"lon":-1.3584,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100624001","grid":"SZ3493388880","lat":50.69852,"lon":-1.50673,"body":"Isle of Wight LPA","lpa":true},{"ref":"BGS-050825004","grid":"TF00867109","lat":53.22733,"lon":-0.49053,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-240426003","grid":"SK429690","lat":53.21678,"lon":-1.35826,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-170725003","grid":"TQ43814530","lat":51.18888,"lon":0.05655,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-110826002","grid":"SE590201","lat":53.67449,"lon":-1.10761,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-180526001","grid":"SK4366449832","lat":53.04399,"lon":-1.35017,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-150926001","grid":"TR2541943541","lat":51.14672,"lon":1.22156,"body":"Dover LPA","lpa":true},{"ref":"BGS-200726002","grid":"SE4673309860","lat":53.58326,"lon":-1.29557,"body":"Wakefield LPA","lpa":true},{"ref":"BGS-180925001","grid":"ST933038","lat":50.83414,"lon":-2.0958,"body":"Dorset LPA","lpa":true},{"ref":"BGS-110826001","grid":"SJ8262426162","lat":52.8327,"lon":-2.25935,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-200526002","grid":"SK146077","lat":52.66727,"lon":-1.78481,"body":"Lichfield LPA","lpa":true},{"ref":"BGS-280126005","grid":"TL987941","lat":52.509,"lon":0.92724,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-300626001","grid":"SX236736","lat":50.53597,"lon":-4.48989,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-060526001","grid":"SE3046776819","lat":54.18625,"lon":-1.53462,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-190925001","grid":"SJ8575906479","lat":52.65585,"lon":-2.21195,"body":"Staffordshire Wildlife Trust","lpa":false},{"ref":"BGS-021026002","grid":"SP350362","lat":52.02357,"lon":-1.4906,"body":"Cherwell LPA","lpa":true},{"ref":"BGS-210426002","grid":"SE069825","lat":54.2386,"lon":-1.89487,"body":"Yorkshire Dales National Park LPA","lpa":true},{"ref":"BGS-280626001","grid":"TQ185499","lat":51.23643,"lon":-0.30326,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-010725001","grid":"TL153840","lat":52.44225,"lon":-0.30439,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-071125002","grid":"SD312418","lat":53.86829,"lon":-3.047,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-280824001","grid":"SS829109","lat":50.88614,"lon":-3.6654,"body":"Mid Devon LPA","lpa":true},{"ref":"BGS-121026001","grid":"TQ432265","lat":51.02049,"lon":0.04104,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-021025001","grid":"TQ2297428266","lat":51.0406,"lon":-0.24731,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-240726001","grid":"TL9293415743","lat":51.80703,"lon":0.79714,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-240326002","grid":"TF9260643494","lat":52.95424,"lon":0.86576,"body":"North Norfolk LPA","lpa":true},{"ref":"BGS-040924004","grid":"SP891483","lat":52.12628,"lon":-0.69915,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-280426003","grid":"SU0696987315","lat":51.58465,"lon":-1.9008,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-041126003","grid":"SJ557971","lat":53.46922,"lon":-2.66806,"body":"On Nature","lpa":false},{"ref":"BGS-230126004","grid":"SP70912749","lat":51.94145,"lon":-0.96979,"body":"Buckinghamshire LPA","lpa":true},{"ref":"BGS-160426001","grid":"SZ560880","lat":50.68941,"lon":-1.20789,"body":"Isle of Wight LPA","lpa":true},{"ref":"BGS-131025002","grid":"SJ64387026","lat":53.22822,"lon":-2.53495,"body":"Cheshire West and Chester LPA","lpa":true},{"ref":"BGS-040924001","grid":"TF16767379","lat":53.24834,"lon":-0.25148,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-010926001","grid":"SJ3397516979","lat":52.74639,"lon":-2.97952,"body":"On Nature","lpa":false},{"ref":"BGS-290725003","grid":"TQ42751368","lat":50.905,"lon":0.02894,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-140826001","grid":"TM159227","lat":51.86152,"lon":1.13485,"body":"Fera Science","lpa":false},{"ref":"BGS-080925003","grid":"TQ1662811884","lat":50.89468,"lon":-0.34303,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-201125002","grid":"TR2842364673","lat":51.33524,"lon":1.2779,"body":"Thanet LPA","lpa":true},{"ref":"BGS-111124001","grid":"SJ506811","lat":53.32496,"lon":-2.74238,"body":"Halton LPA","lpa":true},{"ref":"BGS-281124001","grid":"ST6622259312","lat":51.3319,"lon":-2.48621,"body":"Bath and North East Somerset LPA","lpa":true},{"ref":"BGS-210525001","grid":"NY50812315","lat":54.60116,"lon":-2.76286,"body":"Lake District National Park LPA","lpa":true},{"ref":"BGS-150626002","grid":"NZ1288454823","lat":54.88799,"lon":-1.80067,"body":"County Durham LPA","lpa":true},{"ref":"BGS-070426001","grid":"SE231170","lat":53.64945,"lon":-1.65125,"body":"On Nature","lpa":false},{"ref":"BGS-260826001","grid":"TQ529780","lat":51.48073,"lon":0.20122,"body":"RSK Biocensus, RSK Wilding","lpa":false},{"ref":"BGS-060825001","grid":"TL1003904713","lat":51.73035,"lon":-0.40806,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-161025001","grid":"TM185273","lat":51.90181,"lon":1.17546,"body":"Tendring LPA","lpa":true},{"ref":"BGS-190126001","grid":"TQ5884227185","lat":51.0221,"lon":0.26345,"body":"Wealden LPA","lpa":true},{"ref":"BGS-040425001","grid":"SK625136","lat":52.7169,"lon":-1.07545,"body":"Charnwood LPA","lpa":true},{"ref":"BGS-240826003","grid":"NZ19723058","lat":54.66996,"lon":-1.69568,"body":"Fera Science","lpa":false},{"ref":"BGS-220425003","grid":"NY90953402","lat":54.70117,"lon":-2.14187,"body":"County Durham LPA","lpa":true},{"ref":"BGS-200726003","grid":"TQ8653936350","lat":51.09612,"lon":0.66266,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-260325002","grid":"TA0872080850","lat":54.21187,"lon":-0.3344,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100726003","grid":"TL3488175396","lat":52.36004,"lon":-0.0207,"body":"On Nature","lpa":false},{"ref":"BGS-150526001","grid":"SJ7333984374","lat":53.35557,"lon":-2.40201,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-190825001","grid":"SZ34818872","lat":50.69713,"lon":-1.50842,"body":"Isle of Wight LPA","lpa":true},{"ref":"BGS-191225002","grid":"SE1520049200","lat":53.9387,"lon":-1.76994,"body":"North Yorkshire LPA","lpa":true},{"ref":"BGS-180625001","grid":"SD70670267","lat":53.51992,"lon":-2.44376,"body":"Wigan LPA","lpa":true},{"ref":"BGS-101024003","grid":"SD46881306","lat":53.61143,"lon":-2.8043,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-250826001","grid":"SP1217664528","lat":52.27877,"lon":-1.82295,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-190226001","grid":"SU9986","lat":51.5686,"lon":-0.56579,"body":"Buckinghamshire LPA","lpa":true},{"ref":"BGS-300426001","grid":"SK114112","lat":52.69881,"lon":-1.832,"body":"Lichfield LPA","lpa":true},{"ref":"BGS-110225001","grid":"TQ820299","lat":51.04006,"lon":0.5954,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-131025001","grid":"SP5524241677","lat":52.07072,"lon":-1.19547,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-140425001","grid":"SE22827963","lat":54.21195,"lon":-1.65152,"body":"North Yorkshire LPA","lpa":true},{"ref":"BGS-030425002","grid":"SP315200","lat":51.87813,"lon":-1.54309,"body":"West Oxfordshire LPA","lpa":true},{"ref":"BGS-221124001","grid":"SJ699992","lat":53.4891,"lon":-2.45436,"body":"Wigan LPA","lpa":true},{"ref":"BGS-020426001","grid":"SP989822","lat":52.42929,"lon":-0.54611,"body":"The Lifescape Project","lpa":false},{"ref":"BGS-150526002","grid":"SJ7550079099","lat":53.30826,"lon":-2.36914,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-240426005","grid":"NZ3530216192","lat":54.53977,"lon":-1.45588,"body":"Darlington LPA","lpa":true},{"ref":"BGS-011025003","grid":"SK0845050577","lat":53.05239,"lon":-1.87538,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-260225002","grid":"SE379052","lat":53.54253,"lon":-1.42879,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-070725001","grid":"NZ2448648552","lat":54.83121,"lon":-1.62034,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-221024001","grid":"SS6654137061","lat":51.11725,"lon":-3.90815,"body":"North Devon LPA","lpa":true},{"ref":"BGS-080225001","grid":"TQ603310","lat":51.05641,"lon":0.28664,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-090525001","grid":"TQ337212","lat":50.97514,"lon":-0.09628,"body":"Lewes LPA","lpa":true},{"ref":"BGS-080425001","grid":"SJ803463","lat":53.01409,"lon":-2.29434,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100626001","grid":"SP904269","lat":51.93372,"lon":-0.68582,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-250626003","grid":"SU6547754153","lat":51.28277,"lon":-1.06255,"body":"Basingstoke and Deane LPA","lpa":true},{"ref":"BGS-060324001","grid":"SP6532018711","lat":51.86317,"lon":-1.05282,"body":"Buckinghamshire LPA","lpa":true},{"ref":"BGS-181225001","grid":"SJ3265811055","lat":52.69298,"lon":-2.99781,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-111225002","grid":"SK617786","lat":53.30121,"lon":-1.07489,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-200826003","grid":"SJ833488","lat":53.03666,"lon":-2.24975,"body":"Newcastle-under-Lyme LPA","lpa":true},{"ref":"BGS-021025003","grid":"SJ943696","lat":53.22387,"lon":-2.08608,"body":"Cheshire East LPA","lpa":true},{"ref":"BGS-190825002","grid":"ST4001522483","lat":50.9986,"lon":-2.85618,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100926003","grid":"TL2720541410","lat":52.05648,"lon":-0.14611,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-260724001","grid":"TL617501","lat":52.12599,"lon":0.36145,"body":"South Cambridgeshire LPA","lpa":true},{"ref":"BGS-191026001","grid":"SD7712837133","lat":53.82996,"lon":-2.34898,"body":"RSK Biocensus, RSK Wilding","lpa":false},{"ref":"BGS-051225002","grid":"SK916692","lat":53.21242,"lon":-0.62906,"body":"North Kesteven LPA","lpa":true},{"ref":"BGS-180626002","grid":"SJ9860466695","lat":53.19734,"lon":-2.02235,"body":"On Nature","lpa":false},{"ref":"BGS-231026003","grid":"TM044206","lat":51.847,"lon":0.96684,"body":"Fera Science","lpa":false},{"ref":"BGS-071125001","grid":"SK1701015924","lat":52.74068,"lon":-1.74948,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100426001","grid":"SU850009","lat":50.80188,"lon":-0.79445,"body":"Chichester LPA","lpa":true},{"ref":"BGS-280126003","grid":"SJ69016030","lat":53.13899,"lon":-2.46463,"body":"Cheshire East LPA","lpa":true},{"ref":"BGS-311025002","grid":"TQ43274087","lat":51.14921,"lon":0.04707,"body":"Tandridge LPA","lpa":true},{"ref":"BGS-250425002","grid":"SU559036","lat":50.82969,"lon":-1.20694,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-311025001","grid":"SS7611926879","lat":51.02789,"lon":-3.76789,"body":"North Devon LPA","lpa":true},{"ref":"BGS-050825003","grid":"SK171232","lat":52.80653,"lon":-1.74704,"body":"East Staffordshire LPA","lpa":true},{"ref":"BGS-101024005","grid":"TQ384110","lat":50.88236,"lon":-0.03325,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-130325001","grid":"SD9505411082","lat":53.59629,"lon":-2.0762,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-160326001","grid":"ST189139","lat":50.9193,"lon":-3.15441,"body":"Somerset LPA","lpa":true},{"ref":"BGS-090525002","grid":"TL334640","lat":52.25844,"lon":-0.0462,"body":"South Cambridgeshire LPA","lpa":true},{"ref":"BGS-230426001","grid":"NZ0660155258","lat":54.89202,"lon":-1.89861,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-270426001","grid":"ST626856","lat":51.56848,"lon":-2.54027,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-170226001","grid":"SS598394","lat":51.13712,"lon":-4.00462,"body":"North Devon LPA","lpa":true},{"ref":"BGS-200426002","grid":"ST674688","lat":51.41772,"lon":-2.46947,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-100926001","grid":"SU1364495881","lat":51.66155,"lon":-1.80413,"body":"Plantlife International","lpa":false},{"ref":"BGS-040225001","grid":"NZ1391034427","lat":54.70468,"lon":-1.78565,"body":"County Durham LPA","lpa":true},{"ref":"BGS-110425001","grid":"SP978576","lat":52.2084,"lon":-0.56943,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-060726001","grid":"SX7695266568","lat":50.48597,"lon":-3.73583,"body":"South Hams LPA","lpa":true},{"ref":"BGS-040924002","grid":"SP287268","lat":51.93942,"lon":-1.5832,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-051124001","grid":"TG356025","lat":52.56969,"lon":1.47593,"body":"South Norfolk LPA","lpa":true},{"ref":"BGS-230724001","grid":"TL50568735","lat":52.46338,"lon":0.21481,"body":"East Cambridgeshire LPA","lpa":true},{"ref":"BGS-070225001","grid":"TR25264389","lat":51.14996,"lon":1.21957,"body":"Dover LPA","lpa":true},{"ref":"BGS-240426001","grid":"SO7980804459","lat":51.73847,"lon":-2.29381,"body":"Stroud LPA","lpa":true},{"ref":"BGS-060426001","grid":"SU639444","lat":51.1957,"lon":-1.08618,"body":"Basingstoke and Deane LPA","lpa":true},{"ref":"BGS-110526001","grid":"ST767011","lat":50.80943,"lon":-2.33135,"body":"Harry Ferguson Holdings, HF Environmental","lpa":false},{"ref":"BGS-021026001","grid":"TQ7381958509","lat":51.29917,"lon":0.49191,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-080726001","grid":"SD4984379449","lat":54.20832,"lon":-2.7705,"body":"Lake District National Park LPA","lpa":true},{"ref":"BGS-221026001","grid":"SP235388","lat":52.04755,"lon":-1.65802,"body":"Warwickshire County Council","lpa":true},{"ref":"BGS-230626002","grid":"TL051998","lat":52.5863,"lon":-0.4494,"body":"Peterborough LPA","lpa":true},{"ref":"BGS-230126003","grid":"SW8777466428","lat":50.4592,"lon":-4.99137,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-151124001","grid":"TQ092589","lat":51.31918,"lon":-0.43367,"body":"Elmbridge LPA","lpa":true},{"ref":"BGS-290626001","grid":"SJ9383596030","lat":53.46098,"lon":-2.09431,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-060226002","grid":"SP1067840954","lat":52.06686,"lon":-1.84564,"body":"Cotswold LPA","lpa":true},{"ref":"BGS-060526002","grid":"TQ8169776734","lat":51.46042,"lon":0.61411,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-160425001","grid":"SU972928","lat":51.62607,"lon":-0.59649,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-260126001","grid":"SP17903666","lat":52.02811,"lon":-1.74044,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-150426002","grid":"SD6553023490","lat":53.70669,"lon":-2.52365,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-040924005","grid":"TL5275055700","lat":52.17842,"lon":0.23259,"body":"South Cambridgeshire LPA","lpa":true},{"ref":"BGS-111125001","grid":"TA134130","lat":53.60174,"lon":-0.28702,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-200826001","grid":"TF4059267263","lat":53.1839,"lon":0.10251,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-090626001","grid":"SS83554193","lat":51.16477,"lon":-3.66677,"body":"Bateman Hosegood","lpa":false},{"ref":"BGS-020626002","grid":"SJ48325946","lat":53.12983,"lon":-2.77376,"body":"Cheshire West and Chester LPA","lpa":true},{"ref":"BGS-251125001","grid":"SK9820230198","lat":52.86033,"lon":-0.54285,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-171025005","grid":"SK4629929480","lat":52.86083,"lon":-1.31377,"body":"Leicester LPA, North West Leicestershire LPA","lpa":true},{"ref":"BGS-150626001","grid":"SX5058570053","lat":50.51116,"lon":-4.10865,"body":"Dartmoor National Park LPA","lpa":true},{"ref":"BGS-240625001","grid":"TQ630934","lat":51.61626,"lon":0.35367,"body":"Brentwood LPA","lpa":true},{"ref":"BGS-210325001","grid":"NZ2469388164","lat":55.18715,"lon":-1.61372,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-070826001","grid":"SO5768156893","lat":52.20863,"lon":-2.62072,"body":"Fera Science","lpa":false},{"ref":"BGS-010426002","grid":"SX7929276822","lat":50.57863,"lon":-3.70619,"body":"Dartmoor National Park LPA","lpa":true},{"ref":"BGS-111225001","grid":"SK5901065696","lat":53.1851,"lon":-1.11839,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-020326001","grid":"SO7935002280","lat":51.71887,"lon":-2.30031,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-130826003","grid":"SD999271","lat":53.74073,"lon":-2.00224,"body":"Calderdale LPA","lpa":true},{"ref":"BGS-270926001","grid":"NZ385098","lat":54.48254,"lon":-1.40652,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-101024004","grid":"SO54787860","lat":52.40358,"lon":-2.66603,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-110325001","grid":"TQ4341228272","lat":51.03592,"lon":0.04403,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-250626002","grid":"SE429713","lat":54.13621,"lon":-1.34413,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-040825001","grid":"SK7255233893","lat":52.8976,"lon":-0.92292,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-260326001","grid":"TR0854444550","lat":51.16218,"lon":0.98123,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-140325001","grid":"SP990062","lat":51.7462,"lon":-0.56669,"body":"Dacorum LPA","lpa":true},{"ref":"BGS-100426002","grid":"NZ33521593","lat":54.53758,"lon":-1.48338,"body":"Darlington LPA","lpa":true},{"ref":"BGS-170726002","grid":"SY319997","lat":50.7933,"lon":-2.96686,"body":"Fera Science","lpa":false},{"ref":"BGS-060525001","grid":"TL4090057500","lat":52.19774,"lon":0.06016,"body":"South Cambridgeshire LPA","lpa":true},{"ref":"BGS-141125001","grid":"SJ4783771346","lat":53.23657,"lon":-2.78299,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-020925003","grid":"TF0478304698","lat":52.62994,"lon":-0.45327,"body":"Peterborough LPA","lpa":true},{"ref":"BGS-010425001","grid":"NZ89250938","lat":54.47199,"lon":-0.62424,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-200825001","grid":"TL86581697","lat":51.82024,"lon":0.70582,"body":"Braintree LPA, Colchester LPA, Maldon LPA","lpa":true},{"ref":"BGS-130625001","grid":"SJ6866573510","lat":53.25767,"lon":-2.47116,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-090725003","grid":"NZ475350","lat":54.70823,"lon":-1.26355,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-210426001","grid":"NY5448730437","lat":54.66695,"lon":-2.70715,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-141125002","grid":"ST692690","lat":51.41962,"lon":-2.4436,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-090126001","grid":"ST1255217204","lat":50.94762,"lon":-3.24619,"body":"Somerset West and Taunton LPA","lpa":true},{"ref":"BGS-110326001","grid":"NY1264828831","lat":54.647,"lon":-3.3552,"body":"Plantlife International","lpa":false},{"ref":"BGS-040825002","grid":"NZ5304011669","lat":54.49759,"lon":-1.18256,"body":"North Yorkshire LPA","lpa":true},{"ref":"BGS-040626001","grid":"SU27243881","lat":51.14795,"lon":-1.61188,"body":"Test Valley LPA, Winchester LPA","lpa":true},{"ref":"BGS-200526001","grid":"SD6640010375","lat":53.58888,"lon":-2.50905,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-251024002","grid":"SE2173976277","lat":54.18182,"lon":-1.6684,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-280826003","grid":"SK4614979387","lat":53.30942,"lon":-1.30885,"body":"On Nature","lpa":false},{"ref":"BGS-310125002","grid":"NZ142306","lat":54.67072,"lon":-1.78056,"body":"County Durham LPA","lpa":true},{"ref":"BGS-050126003","grid":"SK3584145954","lat":53.00971,"lon":-1.46728,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-200726004","grid":"NZ17421392","lat":54.52032,"lon":-1.73232,"body":"Fera Science","lpa":false},{"ref":"BGS-090326002","grid":"TF96133270","lat":52.8561,"lon":0.91171,"body":"North Norfolk LPA","lpa":true},{"ref":"BGS-061125001","grid":"SE5221367110","lat":54.09725,"lon":-1.2031,"body":"On Nature","lpa":false},{"ref":"BGS-221025001","grid":"SX1309690022","lat":50.67977,"lon":-4.6469,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-300525001","grid":"SP1709761643","lat":52.2527,"lon":-1.75096,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-271025001","grid":"TQ3804860678","lat":51.32846,"lon":-0.01998,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-071024001","grid":"NY99266264","lat":54.95844,"lon":-2.01301,"body":"Northumberland LPA","lpa":true},{"ref":"BGS-240526001","grid":"TQ835406","lat":51.1357,"lon":0.6222,"body":"Plantlife International","lpa":false},{"ref":"BGS-270325001","grid":"NZ311227","lat":54.59897,"lon":-1.51937,"body":"County Durham LPA","lpa":true},{"ref":"BGS-070426002","grid":"TQ610602","lat":51.31856,"lon":0.3097,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-060225002","grid":"SZ29289299","lat":50.73583,"lon":-1.58638,"body":"New Forest National Park LPA, New Forest LPA","lpa":true},{"ref":"BGS-200825003","grid":"SP718096","lat":51.78091,"lon":-0.95989,"body":"Buckinghamshire LPA","lpa":true},{"ref":"BGS-160125001","grid":"TM2358860181","lat":52.19451,"lon":1.27003,"body":"East Suffolk LPA","lpa":true},{"ref":"BGS-120526001","grid":"SU7877997599","lat":51.67165,"lon":-0.86219,"body":"Buckinghamshire LPA","lpa":true},{"ref":"BGS-210825001","grid":"SJ5659646178","lat":53.01114,"lon":-2.64835,"body":"The Land Restoration Trust","lpa":false},{"ref":"BGS-290126001","grid":"SJ8864633631","lat":52.9,"lon":-2.17023,"body":"ProHort Ecoshield","lpa":false},{"ref":"BGS-020626001","grid":"SU7614613693","lat":50.91769,"lon":-0.91813,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-040826001","grid":"SJ942696","lat":53.22386,"lon":-2.08758,"body":"Cheshire East LPA","lpa":true},{"ref":"BGS-121224001","grid":"TF973157","lat":52.70343,"lon":0.91952,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-230326001","grid":"TL163302","lat":51.95857,"lon":-0.30815,"body":"North Hertfordshire LPA","lpa":true},{"ref":"BGS-101024002","grid":"NZ2365821719","lat":54.59012,"lon":-1.6354,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-130226001","grid":"SU341226","lat":51.00223,"lon":-1.51469,"body":"Test Valley LPA","lpa":true},{"ref":"BGS-140524001","grid":"TQ1593611698","lat":50.89314,"lon":-0.35292,"body":"South Downs National Park LPA","lpa":true},{"ref":"BGS-140125001","grid":"TM412695","lat":52.27113,"lon":1.53461,"body":"East Suffolk LPA","lpa":true},{"ref":"BGS-301025001","grid":"NZ1505661845","lat":54.95103,"lon":-1.76645,"body":"Gateshead LPA","lpa":true},{"ref":"BGS-170325001","grid":"SD523460","lat":53.9084,"lon":-2.72681,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-170726001","grid":"NZ0787417097","lat":54.54907,"lon":-1.87978,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-131125001","grid":"SP359579","lat":52.21859,"lon":-1.4752,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-101024001","grid":"NY98997408","lat":55.06124,"lon":-2.01727,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-100726005","grid":"ST61018840","lat":51.59314,"lon":-2.56417,"body":"The Land Trust","lpa":false},{"ref":"BGS-130226002","grid":"TL110138","lat":51.81226,"lon":-0.39052,"body":"St Albans LPA","lpa":true},{"ref":"BGS-150725004","grid":"SZ5229679307","lat":50.61115,"lon":-1.26225,"body":"Isle of Wight LPA","lpa":true},{"ref":"BGS-100626002","grid":"SZ624871","lat":50.68067,"lon":-1.11745,"body":"Isle of Wight LPA","lpa":true},{"ref":"BGS-050825001","grid":"SP247982","lat":52.5815,"lon":-1.63617,"body":"Warwickshire County Council","lpa":true},{"ref":"BGS-260326002","grid":"SE8845855197","lat":53.98527,"lon":-0.65248,"body":"East Riding of Yorkshire LPA","lpa":true},{"ref":"BGS-221025002","grid":"SP5814213655","lat":51.81851,"lon":-1.15789,"body":"Cherwell LPA","lpa":true},{"ref":"BGS-160425002","grid":"SJ711652","lat":53.18356,"lon":-2.43317,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-231026001","grid":"SD77787421","lat":54.16325,"lon":-2.34172,"body":"Fera Science","lpa":false},{"ref":"BGS-171025006","grid":"TR135372","lat":51.09478,"lon":1.04839,"body":"Folkestone and Hythe LPA","lpa":true},{"ref":"BGS-190526003","grid":"SU99620096","lat":50.79969,"lon":-0.58768,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-080825001","grid":"TL714317","lat":51.9578,"lon":0.49379,"body":"Plantlife International","lpa":false},{"ref":"BGS-160825001","grid":"SX09607872","lat":50.57716,"lon":-4.69046,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-031126001","grid":"SU7573905301","lat":50.84229,"lon":-0.92565,"body":"Conservation Covenant Services","lpa":false},{"ref":"BGS-110226003","grid":"SP5468538615","lat":52.04325,"lon":-1.20408,"body":"Harry Ferguson Holdings","lpa":false},{"ref":"BGS-190325001","grid":"TL413041","lat":51.71827,"lon":0.0448,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-160726002","grid":"SK707240","lat":52.80937,"lon":-0.95184,"body":"RSK Biocensus","lpa":false},{"ref":"BGS-110626001","grid":"ST9975377159","lat":51.49338,"lon":-2.00494,"body":"Plantlife International","lpa":false},{"ref":"BGS-280126001","grid":"TQ1689962461","lat":51.34922,"lon":-0.32279,"body":"Kingston upon Thames LPA","lpa":true}]}</script>
+<script>
+{
+const SVC='https://services9.arcgis.com/RCPJF8Z8BrfjscvL/arcgis/rest/services/Woodland_Carbon_Code_Projects_Read_Only_View/FeatureServer/0/query';
+const LPA='https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/LPA_JAN_2026_UK_BGC_V2/FeatureServer/0/query';
+const NCA='https://services.arcgis.com/JJzESW51TqeY9uat/arcgis/rest/services/National_Character_Areas_England/FeatureServer/0/query';
+const DB='https://services-eu1.arcgis.com/KB6uNVj5ZcJr7jUP/arcgis/rest/services/';
+const WBC=DB+'WFDRiverWaterbodyCatchmentsCycle2/FeatureServer/0/query',OPC=DB+'WFDSurfaceWaterOperationalCatchmentsCycle2/FeatureServer/0/query';
+const REG='https://environment.data.gov.uk/biodiversity-net-gain/search?term=';
+const WHERE="Project_status IN ('Validated','Verified','Under Development')";
+const COL={Verified:'#0b5d3b',Validated:'#7cb342','Under Development':'#c3cbc6'};
+const NOW=Date.now();const fm=ms=>new Date(ms).toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+const nextVer=p=>p.status==='Verified'?(p.v15>NOW?{t:'Next scheduled verification (year 15)',ms:p.v15}:null):(p.v5>NOW?{t:'First verification scheduled',ms:p.v5}:null);
+const SRM={within:{c:'#1d4e89',m:'1.0',t:'Within',d:'Same planning authority or National Character Area as your site. Counts in full.'},
+ neighbouring:{c:'#5b8fd1',m:'0.75',t:'Neighbouring',d:'In a neighbouring planning authority or National Character Area. You need about 1.33 units per unit of gain.'},
+ outside:{c:'#b9cbe6',m:'0.5',t:'Outside',d:'Further away. You need 2 units per unit of gain.'}};
+const UK=[[49.95,-7.9],[58.7,1.8]];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const fmtDate=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* routing */
+const views=['map','market','buyers','bng','carbon','buying','method','legal'];
+function route(){const h=(location.hash||'#map').slice(1);const v=views.includes(h)?h:'map';
+ for(const x of views)$('v-'+x).classList.toggle('on',x===v);
+ document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
+ if(v==='map'&&window.map)setTimeout(()=>map.invalidateSize(),0); if(v!=='map')scrollTo(0,0);}
+addEventListener('hashchange',route);route();
+
+/* map */
+const map=window.map=L.map('map',{preferCanvas:true,zoomSnap:.5,zoomControl:false}).setView([54.4,-4.2],6);
+L.control.zoom({position:'topright'}).addTo(map);
+const overview=()=>map.fitBounds(UK,{paddingTopLeft:[innerWidth>860?430:10,10],paddingBottomRight:[10,10],animate:!reduce()});
+overview();
+const base=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:'Base map © Esri, HERE, Garmin, © OpenStreetMap contributors'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri and its data providers'});
+function setBase(s){if(s){map.removeLayer(base);sat.addTo(map)}else{map.removeLayer(sat);base.addTo(map)}$('bmSat').setAttribute('aria-pressed',s);$('bmMap').setAttribute('aria-pressed',!s)}
+$('bmMap').onclick=()=>setBase(false);$('bmSat').onclick=()=>setBase(true);
+
+const areas=L.layerGroup().addTo(map),polys=L.layerGroup().addTo(map),pts=L.layerGroup().addTo(map),gain=L.layerGroup().addTo(map),youL=L.layerGroup().addTo(map);
+let catIds=new Set(),catPolys=[],all=[],you=[],mode=store.get('nmm-mode','dev');
+const nf=new Intl.NumberFormat('en-GB',{maximumFractionDigits:1});
+const n0=x=>x.toLocaleString('en-GB');
+
+/* BNG gain sites, collected from Natural England's register */
+const BNG=JSON.parse($('bngdata').textContent);
+const sites=BNG.sites;
+$('nBng').textContent=n0(sites.length);$('sBng').textContent=n0(sites.length);
+
+/* shortlist */
+let short=store.get('nmm-shortlist',[]);
+const inShort=k=>short.some(x=>x.k===k);
+function toggleShort(item){if(inShort(item.k))short=short.filter(x=>x.k!==item.k);else short.push(item);store.set('nmm-shortlist',short);drawShort();}
+const woodItem=p=>({k:'w'+p.id,type:'Woodland carbon',name:p.name,status:p.status,nv:(nextVer(p)||{}).ms?fm(nextVer(p).ms):'',country:p.country,ha:p.ha?Math.round(p.ha*10)/10:'',id:p.id,link:p.link||'',lat:p.lat,lon:p.lon});
+const siteItem=s=>({k:'g'+s.ref,type:'Biodiversity gain site',name:s.ref,status:'Registered',country:'England',ha:'',id:s.ref,link:REG+encodeURIComponent(s.ref),body:s.body,lat:s.lat,lon:s.lon});
+function nearestYou(x){if(!you.length)return null;let b=null;for(const y of you){const d=dist(y.lat,y.lon,x.lat,x.lon);if(!b||d<b.d)b={pc:y.pc,d}}return b}
+function drawShort(){
+ const el=$('shortlist');
+ if(!short.length){el.innerHTML='<p class="sec">Shortlist</p><p class="note" style="margin:0 2px">Add projects from their profile to compare and export them.</p>';return}
+ el.innerHTML=`<p class="sec">Shortlist (${short.length})</p><ol class="sl">${short.map((x,i)=>`<li><button type="button" class="slname" data-i="${i}">${esc(x.name)}<small>${esc(x.type)} · ${esc(x.status)}${x.ha?' · '+esc(x.ha)+' ha':''}</small></button><button type="button" class="x" data-x="${i}" aria-label="Remove ${esc(x.name)} from shortlist">✕</button></li>`).join('')}</ol>
+  <div class="slbtns"><button type="button" id="slCsv">Download spreadsheet</button><button type="button" class="ghostbtn" id="slCopy">Copy</button><button type="button" class="ghostbtn" id="slClear">Clear</button></div><p class="note" id="slMsg" style="margin:6px 2px 0"></p>`;
+ el.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const x=short[+b.dataset.i];map.setView([x.lat,x.lon],12,{animate:!reduce()});
+  if(x.k[0]==='w'){const p=all.find(p=>'w'+p.id===x.k);if(p)showWood(p)}else{const s=sites.find(s=>'g'+s.ref===x.k);if(s)showSite(s)}});
+ el.querySelectorAll('button[data-x]').forEach(b=>b.onclick=()=>{short.splice(+b.dataset.x,1);store.set('nmm-shortlist',short);drawShort();refreshCardBtn();});
+ $('slCsv').onclick=()=>exportCsv();$('slCopy').onclick=()=>copyList();$('slClear').onclick=()=>{short=[];store.set('nmm-shortlist',short);drawShort();refreshCardBtn();};
+}
+function rows(){const head=['Type','Name or reference','Status','Next scheduled verification','Country','Mapped area (ha)','Project ID','Register record','Planning authority or responsible body','Nearest of your sites','Distance (km)','Data source','Data as at'];
+ const today=new Date().toISOString().slice(0,10);
+ return [head,...short.map(x=>{const n=nearestYou(x);return [x.type,x.name,x.status,x.nv||'',x.country,x.ha,x.id,x.link,x.body||'',n?n.pc:'',n?n.d.toFixed(1):'',x.k[0]==='w'?'Forestry Commission, Woodland Carbon Code Projects (OGL)':'Natural England, Biodiversity Gain Site Register (OGL)',x.k[0]==='w'?today:BNG.retrieved]})];}
+function exportCsv(){const csv=rows().map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n');
+ try{const b=new Blob(['﻿'+csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='nature-markets-shortlist.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);$('slMsg').textContent='Spreadsheet downloaded.';}
+ catch(e){$('slMsg').textContent='Download isn’t available here. Use Copy instead.';}}
+async function copyList(){try{await navigator.clipboard.writeText(rows().map(r=>r.join('\t')).join('\n'));$('slMsg').textContent='Copied. Paste it into a spreadsheet or email.';}catch(e){$('slMsg').textContent='Copying isn’t available here. Use Download instead.';}}
+let curItem=null;
+function refreshCardBtn(){const b=$('slBtn');if(!b||!curItem)return;const on=inShort(curItem.k);b.setAttribute('aria-pressed',on);b.textContent=on?'On shortlist ✓':'Add to shortlist';}
+
+function card(html,item){curItem=item;const sel=$('sel'),side=sel.parentElement;
+ sel.innerHTML='<div class="card">'+html+'</div>';
+ const b=$('slBtn');if(b){b.onclick=()=>{toggleShort(item);refreshCardBtn()};refreshCardBtn();}
+ const beh=reduce()?'auto':'smooth';
+ if(side.scrollHeight>side.clientHeight+4&&getComputedStyle(side).overflowY!=='visible')side.scrollTo({top:sel.offsetTop-12,behavior:beh});
+ else sel.scrollIntoView({block:'nearest',behavior:beh});}
+function distRow(x){const n=nearestYou(x);return n?`<dt>Distance</dt><dd>${nf.format(n.d)} km from ${esc(n.pc)}</dd>`:''}
+function showWood(p){
+ const regOk=/^https:\/\/registry\.spglobal\.com\//.test(p.link||'');
+ card(`<p class="kicker">Woodland Carbon Code project</p><h3>${esc(p.name)}</h3>
+  <dl class="facts"><dt>Type</dt><dd>Woodland carbon units</dd>
+  <dt>Status</dt><dd><span class="dot" style="margin-right:8px;background:${COL[p.status]}"></span>${esc(p.status)}</dd>
+  <dt>Units</dt><dd>${p.status==='Verified'?'Verified Woodland Carbon Units (WCUs), which can be reported against UK emissions, plus Pending Issuance Units for future capture':p.status==='Validated'?'Pending Issuance Units: forecasts of future capture, not yet reportable against emissions':'None issued yet. The project has registered but hasn\u2019t been validated, so it isn\u2019t buyable now. Some buyers agree forward purchases at this stage.'}</dd>
+  ${(()=>{const nv=nextVer(p);return nv?`<dt>${nv.t}</dt><dd>${fm(nv.ms)}</dd>`:''})()}
+  <dt>Country</dt><dd>${esc(p.country)}</dd>
+  <dt>Mapped area</dt><dd>${p.ha?nf.format(p.ha)+' ha':'Not recorded'}</dd>
+  ${p.parcels>1?`<dt>Parcels</dt><dd>${p.parcels} mapped separately</dd>`:''}<dt>Project ID</dt><dd>${esc(p.id)}</dd>${distRow(p)}</dl>
+  ${regOk?`<a class="btnlink" href="${esc(p.link)}" target="_blank" rel="noopener">Open registry record ↗</a>`:''}<button type="button" class="btn2" id="slBtn">Add to shortlist</button>
+  <p class="note" style="margin:10px 0 0">The registry record names the account holder and holds the project documents. A broker or marketplace can check availability, quality and terms for you, or you can approach the account holder. Carbon units don't count towards biodiversity net gain. <a href="#buying">How to buy</a></p>`,woodItem(p));
+}
+function showSite(s){
+ const k=s.srm&&SRM[s.srm];
+ card(`<p class="kicker">Biodiversity gain site</p><h3>${esc(s.ref)}</h3>
+  <dl class="facts"><dt>Type</dt><dd>Off-site biodiversity units (BNG, England)</dd>
+  <dt>Register</dt><dd>Natural England biodiversity gain site register</dd>
+  <dt>${s.lpa?'Planning authority':'Responsible body'}</dt><dd>${esc(s.body)}</dd>
+  <dt>Grid reference</dt><dd>${esc(s.grid)}</dd>${distRow(s)}
+  ${s.wsrm?`<dt>Watercourse units</dt><dd>${SRM[s.wsrm].t} · ${SRM[s.wsrm].m} (river catchment rule)</dd>`:''}
+  ${k?`<dt>Area and hedgerow units</dt><dd><span class="tag" style="background:${k.c};${s.srm==='outside'?'color:#14201b':''}">${k.t} · ${k.m}</span><br><span class="note">${k.d}</span></dd>`:''}</dl>
+  <a class="btnlink" href="${REG+encodeURIComponent(s.ref)}" target="_blank" rel="noopener">Open register record ↗</a><button type="button" class="btn2" id="slBtn">Add to shortlist</button>
+  <p class="note" style="margin:10px 0 0">The register record lists the habitats being created or enhanced and any allocations to developments. ${s.lpa?'Ask the planning authority about buying units from this site.':'The responsible body can tell you who sells units from this site.'} <a href="#buying">How to buy</a></p>`,siteItem(s));
+}
+
+/* filters */
+function woodVisible(p){
+ if((p.status==='Verified'&&!$('fVer').checked)||(p.status==='Validated'&&!$('fVal').checked)||(p.status==='Under Development'&&!$('fDev').checked))return false;
+ if(mode==='buyer'){
+  const cs=[...document.querySelectorAll('.fCountry:checked')].map(c=>c.value);if(!cs.includes(p.country))return false;
+  if((p.ha||0)<+$('fMinHa').value)return false;
+  const by=+$('fVerBy').value;if(by&&p.status!=='Verified'){if(!(p.v5>NOW&&new Date(p.v5).getUTCFullYear()<=by))return false;}
+  const rv=$('fRadius').value;if(rv==='c'){if(you.length&&catPolys.length&&!catIds.has(p.id))return false;}else{const r=+rv;if(r&&you.length&&!(p.d<=r))return false;}}
+ return true;}
+function drawGain(){gain.clearLayers();if(mode==='buyer'||!$('fBng').checked)return;
+ for(const s of sites){const c=s.srm?SRM[s.srm].c:'#1d4e89';
+  L.circleMarker([s.lat,s.lon],{radius:s.srm==='within'?7:5,color:'#fff',weight:1.5,fillColor:c,fillOpacity:.95})
+   .on('click',()=>showSite(s)).bindTooltip(s.ref+' · '+s.body).addTo(gain);}
+}
+function drawWood(){pts.clearLayers();let n=0,v=0;
+ for(const p of all){if(!woodVisible(p))continue;n++;if(p.status==='Verified')v++;
+  const dv=p.status==='Under Development';
+  L.circleMarker([p.lat,p.lon],{radius:p.status==='Verified'?5:4,color:dv?'#8a9690':'#fff',weight:1,fillColor:COL[p.status],fillOpacity:dv?.75:.9})
+   .on('click',()=>showWood(p)).bindTooltip(p.name+(dv?' (in development)':'')).addTo(pts);}
+ if(mode==='buyer'&&all.length)$('filterCount').textContent=`Showing ${n0(n)} of ${n0(all.length)} woodland projects, ${n0(v)} verified.`;
+}
+$('fDev').onchange=$('fVerBy').onchange=()=>{drawWood();loadPolys();if(mode==='buyer'&&you.length)buyerList()};
+$('fVer').onchange=$('fVal').onchange=()=>{drawWood();loadPolys();if(mode==='buyer'&&you.length)buyerList()};
+$('fBng').onchange=drawGain;
+document.querySelectorAll('.fCountry').forEach(c=>c.onchange=()=>{drawWood();if(you.length)buyerList()});
+$('fMinHa').onchange=()=>{drawWood();if(you.length)buyerList()};
+$('fRadius').onchange=async()=>{if($('fRadius').value==='c'&&you.length)await loadCats();else areas.clearLayers();drawWood();if(you.length)buyerList()};
+
+/* mode */
+function setMode(m,keep){mode=m;store.set('nmm-mode',m);
+ document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+ document.querySelectorAll('nav a[data-for]').forEach(l=>l.hidden=l.dataset.for!==m);
+ $('pTitle').textContent=m==='buyer'?'UK carbon projects near you':'Biodiversity units near your site';
+ $('pLede').textContent=m==='buyer'?'Every UK woodland carbon project with validated or verified units, read live from the Forestry Commission.':'Every registered biodiversity gain site in England from Natural England\u2019s register, plus woodland carbon projects for context.';
+ $('stBng').hidden=m==='buyer';
+ $('fDev').checked=m==='buyer';
+ $('buyerFilters').hidden=m!=='buyer';$('bngLayer').hidden=m==='buyer';
+ $('pc').placeholder=m==='buyer'?'Postcodes of your sites, separated by commas':'Your site’s postcode';
+ $('modeNote').textContent=m==='buyer'?'Woodland carbon projects only. Add the postcodes of your offices, sites or stores to find projects near where you operate.':'Shows every registered biodiversity gain site. Search a postcode to see how much each one counts towards your net gain.';
+ if(!keep)clearSearch(true);
+ drawGain();drawWood();}
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{$('gate').hidden=true;if(b.dataset.m!==mode)setMode(b.dataset.m);if(location.hash&&location.hash!=='#map'&&!['#buyers','#bng'].includes(location.hash))return;location.hash=b.dataset.m==='buyer'&&location.hash==='#bng'?'#buyers':b.dataset.m==='dev'&&location.hash==='#buyers'?'#bng':location.hash||'#map';});
+document.querySelectorAll('.gopt').forEach(b=>b.onclick=()=>{setMode(b.dataset.m);$('gate').hidden=true;setTimeout(()=>$('pc').focus(),50);});
+document.querySelectorAll('.gopt').forEach(b=>b.classList.toggle('last',b.dataset.m===mode));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('gate').hidden)$('gate').hidden=true;});
+
+async function getAll(){
+ const fields='Project_ID,Project_name,Project_status,Country,Area_Ha,Registry_Link,Year_5_Ver_Due_Date,Year_15_Ver_Due_Date';
+ let off=0,out=[];
+ for(;;){const u=SVC+'?where='+encodeURIComponent(WHERE)+'&outFields='+fields+'&returnGeometry=false&returnCentroid=true&outSR=4326&orderByFields=OBJECTID&resultOffset='+off+'&resultRecordCount=2000&f=json';
+  const j=await fetch(u).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
+  if(j.error)throw new Error(j.error.message||'Service error');
+  for(const f of j.features){const a=f.attributes,c=f.centroid;if(!c)continue;
+   out.push({id:a.Project_ID,name:a.Project_name||'Unnamed project',status:a.Project_status,country:a.Country,ha:a.Area_Ha||0,link:a.Registry_Link,v5:a.Year_5_Ver_Due_Date,v15:a.Year_15_Ver_Due_Date,lat:c.y,lon:c.x});}
+  if(!j.exceededTransferLimit&&j.features.length<2000)break; off+=2000;}
+ /* the dataset holds one row per mapped parcel: merge parcels into one record per project */
+ const by=new Map();
+ for(const r of out){const k=r.id||r.name;const g=by.get(k);const w=r.ha||1;
+  if(!g){by.set(k,{...r,parcels:1,w,sl:r.lat*w,so:r.lon*w});continue}
+  g.parcels++;g.ha+=r.ha;g.w+=w;g.sl+=r.lat*w;g.so+=r.lon*w;}
+ return [...by.values()].map(g=>({...g,lat:g.sl/g.w,lon:g.so/g.w}));
+}
+getAll().then(r=>{all=r;
+ const buy=r.filter(p=>p.status!=='Under Development');const nv=buy.filter(p=>p.status==='Verified').length;
+ $('nVer').textContent=n0(nv);$('nVal').textContent=n0(buy.length-nv);$('nDev').textContent=n0(r.length-buy.length);$('sWood').textContent=n0(buy.length);$('sVer').textContent=n0(nv);
+ drawPipe(r);
+ const d=fmtDate(new Date());
+ $('loadMsg').textContent=n0(buy.length)+' buyable woodland projects read live from the Forestry Commission on '+d+'. '+sites.length+' gain sites from Natural England’s register as at '+fmtDate(new Date(BNG.retrieved+'T12:00:00'))+'.';
+ $('asof').textContent='Woodland data was read live on '+d+'. Gain site data was collected from the register on '+fmtDate(new Date(BNG.retrieved+'T12:00:00'))+'.';
+ drawWood();drawShort();}).catch(e=>{$('loadMsg').classList.add('err');$('loadMsg').textContent='Couldn’t load woodland projects from the Forestry Commission right now ('+e.message+'). Gain sites are still shown. Please try again shortly.';});
+
+/* woodland boundaries when zoomed in */
+let polyReq=0;
+async function loadPolys(){polys.clearLayers();if(map.getZoom()<11)return;const id=++polyReq;const b=map.getBounds();
+ const st=[$('fVer').checked&&"'Verified'",$('fVal').checked&&"'Validated'"].filter(Boolean);if(!st.length)return;
+ const env=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(',');
+ const u=SVC+'?where='+encodeURIComponent('Project_status IN ('+st.join(',')+')')+'&geometry='+env+'&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Project_ID,Project_status&outSR=4326&geometryPrecision=5&f=geojson';
+ try{const g=await fetch(u).then(r=>r.json());if(id!==polyReq)return;
+  L.geoJSON(g,{filter:f=>{const p=all.find(x=>x.id===f.properties.Project_ID);return !p||woodVisible(p)},style:f=>({color:COL[f.properties.Project_status]||'#555',weight:2,fillOpacity:.25}),
+   onEachFeature:(f,l)=>l.on('click',()=>{const p=all.find(x=>x.id===f.properties.Project_ID);if(p)showWood(p)})}).addTo(polys);}catch(e){}
+}
+map.on('moveend',loadPolys);
+
+/* geometry helpers */
+const R=6371,rad=x=>x*Math.PI/180;
+const dist=(a,b,c,d)=>{const x=Math.sin(rad(c-a)/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(rad(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+function inRings(rings,x,y){let inside=false;for(const ring of rings){for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];
+ if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;}}return inside;}
+async function q(url,params){const body=new URLSearchParams({f:'json',outSR:'4326',...params});
+ const j=await fetch(url,{method:'POST',body}).then(r=>r.json());if(j.error)throw new Error(j.error.message);return j.features||[];}
+async function areaAt(url,lat,lon,nameField){
+ const f=(await q(url,{geometry:lon+','+lat,geometryType:'esriGeometryPoint',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:nameField,returnGeometry:'true',maxAllowableOffset:'0.001'}))[0];
+ if(!f)return null;
+ const nb=await q(url,{geometry:JSON.stringify({rings:f.geometry.rings,spatialReference:{wkid:4326}}),geometryType:'esriGeometryPolygon',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:nameField,returnGeometry:'true',maxAllowableOffset:'0.001'});
+ const name=f.attributes[nameField];
+ return {name,rings:f.geometry.rings,nbrs:nb.filter(n=>n.attributes[nameField]!==name).map(n=>({name:n.attributes[nameField],rings:n.geometry.rings}))};
+}
+async function polyAt(url,lat,lon,field){const f=(await q(url,{geometry:lon+','+lat,geometryType:'esriGeometryPoint',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:field,returnGeometry:'true',maxAllowableOffset:'0.0008'}))[0];return f?{name:f.attributes[field],rings:f.geometry.rings}:null;}
+async function loadCats(){$('filterCount').textContent='Finding the river catchments around your sites…';
+ try{const got=await Promise.all(you.map(y=>polyAt(OPC,y.lat,y.lon,'opcat_name')));catPolys=got.filter(Boolean);
+  const seen=new Set();catPolys=catPolys.filter(c=>!seen.has(c.name)&&seen.add(c.name));
+  catIds=new Set();
+  const hits=await Promise.all(catPolys.map(c=>q(SVC,{geometry:JSON.stringify({rings:c.rings,spatialReference:{wkid:4326}}),geometryType:'esriGeometryPolygon',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:'Project_ID',returnGeometry:'false'})));
+  for(const h of hits)for(const f of h)catIds.add(f.attributes.Project_ID);
+  areas.clearLayers();for(const c of catPolys)L.polygon(c.rings.map(r=>r.map(([x,y])=>[y,x])),{color:'#0e7c86',weight:2,fillColor:'#0e7c86',fillOpacity:.05,interactive:false}).bindTooltip(c.name).addTo(areas);}
+ catch(e){catPolys=[];$('filterCount').textContent='The catchment service didn\u2019t respond. Try again shortly.';}}
+function classify(lpa,nca){
+ for(const s of sites){const x=s.lon,y=s.lat;
+  if((lpa&&inRings(lpa.rings,x,y))||(nca&&inRings(nca.rings,x,y)))s.srm='within';
+  else if((lpa&&lpa.nbrs.some(n=>inRings(n.rings,x,y)))||(nca&&nca.nbrs.some(n=>inRings(n.rings,x,y))))s.srm='neighbouring';
+  else s.srm='outside';}
+}
+function drawAreas(lpa,nca){areas.clearLayers();
+ const toLL=r=>r.map(ring=>ring.map(([x,y])=>[y,x]));
+ if(lpa)L.polygon(toLL(lpa.rings),{color:'#1d4e89',weight:2,fill:false,dashArray:'6 4',interactive:false}).addTo(areas);
+ if(nca)L.polygon(toLL(nca.rings),{color:'#00463c',weight:2,fill:false,interactive:false}).addTo(areas);
+}
+function markYou(){youL.clearLayers();for(const y of you)L.circleMarker([y.lat,y.lon],{radius:9,color:'#fff',weight:3,fillColor:'#ff6f59',fillOpacity:1}).bindTooltip('Your site: '+y.pc).addTo(youL);}
+const li=(items,kind)=>items.map((x,i)=>`<li><button type="button" data-k="${kind}" data-i="${i}"><span>${esc(kind==='g'?x.ref+' · '+x.body:x.name)}${kind==='g'&&x.srm?` <span class="tag" style="background:${SRM[x.srm].c};${x.srm==='outside'?'color:#14201b':''}">${SRM[x.srm].m}</span>`:''}${kind==='w'?` <span class="dot" style="margin-left:4px;background:${COL[x.status]}"></span>`:''}${kind==='w'&&you.length>1?`<br><span class="note">near ${esc(x.near)}</span>`:''}</span><span class="km">${nf.format(x.d)} km</span></button></li>`).join('');
+function wireList(el,gs,ws){el.querySelectorAll('ol.near button').forEach(b=>b.onclick=()=>{const x=(b.dataset.k==='g'?gs:ws)[+b.dataset.i];b.dataset.k==='g'?showSite(x):showWood(x);map.setView([x.lat,x.lon],12,{animate:!reduce()})});}
+
+/* clear */
+function clearSearch(silent){you=[];catPolys=[];catIds=new Set();for(const s of sites)s.wsrm=null;youL.clearLayers();areas.clearLayers();
+ for(const s of sites){s.srm=null;s.d=undefined}for(const p of all){p.d=undefined;p.near=undefined}
+ $('loc').hidden=true;$('loc').innerHTML='';$('sel').innerHTML='';curItem=null;$('srmKey').hidden=true;$('clearBtn').hidden=true;$('pc').value='';
+ drawGain();drawWood();overview();}
+$('clearBtn').onclick=()=>{clearSearch();$('pc').focus();};
+
+/* corporate buyer: several sites */
+function buyerList(){
+ const ws=all.filter(woodVisible).sort((a,b)=>a.d-b.d);const v=ws.filter(p=>p.status==='Verified').length;
+ const rv=$('fRadius').value,r=+rv;
+ $('nearList').innerHTML=`<p class="note" style="margin:8px 0 4px"><b>${n0(ws.length)}</b> woodland projects ${rv==='c'&&catPolys.length?'in the same river catchment as':rv==='c'?'across the UK (river catchment boundaries are only available for England, and none were found for your sites), sorted by distance from':r?'within '+r+' km of':'across the UK, sorted by distance from'} your sites${rv==='c'&&catPolys.length?' ('+catPolys.map(c=>esc(c.name)).join(', ')+')':''}, <b>${n0(v)}</b> of them verified.</p>`+
+  (ws.length?`<ol class="near">${li(ws.slice(0,10),'w')}</ol>`:'<p class="note">No projects match. Widen the distance or the filters.</p>')+
+  `<p class="note" style="margin:8px 0 0">Straight-line distance to the centre of each project. Add projects to your shortlist to export them.</p>`;
+ wireList($('nearList'),[],ws.slice(0,10));
+ drawWood();
+ const b=L.latLngBounds(you.map(y=>[y.lat,y.lon]));ws.slice(0,10).forEach(p=>b.extend([p.lat,p.lon]));if(rv==='c')for(const c of catPolys)c.rings[0].forEach(([x,yy],i)=>{if(i%25===0)b.extend([yy,x])});
+ map.fitBounds(b.pad(.2),{paddingTopLeft:[innerWidth>860?430:0,0],animate:!reduce()});
+}
+async function buyerSearch(raw){const box=$('loc');
+ const list=[...new Set(raw.split(/[,;\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean))].slice(0,25);
+ box.className='status';box.textContent='Looking up '+list.length+' postcode'+(list.length>1?'s':'')+'…';
+ let res;
+ try{const j=await fetch('https://api.postcodes.io/postcodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({postcodes:list})}).then(x=>x.json());res=j.result||[];}
+ catch(e){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
+ const ok=res.filter(r=>r.result&&r.result.latitude!=null).map(r=>({pc:r.result.postcode,lat:r.result.latitude,lon:r.result.longitude}));
+ const bad=res.filter(r=>!r.result||r.result.latitude==null).map(r=>r.query);
+ if(!ok.length){box.className='status err';box.textContent='None of those postcodes were found. Check them and try again.';return}
+ you=ok;markYou();$('clearBtn').hidden=false;catPolys=[];if($('fRadius').value==='c')await loadCats();
+ for(const p of all){const n=nearestYou(p);p.d=n.d;p.near=n.pc;}
+ box.className='card';box.innerHTML=`<p class="kicker">Your sites</p><h3>${ok.length} location${ok.length>1?'s':''}</h3><p class="note" style="margin:0">${ok.map(y=>esc(y.pc)).join(', ')}</p>${bad.length?`<p class="note" style="color:var(--you);margin:6px 0 0">Not found: ${bad.map(esc).join(', ')}</p>`:''}<div id="nearList"></div>`;
+ buyerList();
+}
+
+/* developer: one site and BNG spatial risk */
+async function devSearch(qv){const box=$('loc');
+ box.className='status';box.textContent='Looking up '+qv+'…';
+ let r;
+ try{const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(qv)).then(x=>x.json());
+  if(j.status!==200||!j.result||j.result.latitude==null){box.className='status err';box.textContent='Postcode not found. Check it and try again.';return}
+  r=j.result;}catch(err){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
+ you=[{pc:r.postcode,lat:r.latitude,lon:r.longitude}];const y=you[0];markYou();$('clearBtn').hidden=false;
+ for(const p of all)p.d=dist(y.lat,y.lon,p.lat,p.lon);
+ for(const s of sites){s.d=dist(y.lat,y.lon,s.lat,s.lon);s.srm=null;s.wsrm=null;}
+ const england=r.country==='England';
+ box.className='card';box.innerHTML=`<p class="kicker">Your site</p><h3>${esc(r.postcode)}</h3><p class="note" style="margin:0">${esc(r.admin_district||'')}${r.country?', '+esc(r.country):''}</p><p class="note" id="srmMsg">${england?'Working out the spatial risk multiplier for each gain site…':'Biodiversity net gain applies in England only, so spatial risk isn’t calculated here.'}</p><div id="nearList"></div>`;
+ let lpa=null,nca=null,wcMsg='';
+ if(england){try{[lpa,nca]=await Promise.all([areaAt(LPA,y.lat,y.lon,'LPA26NM'),areaAt(NCA,y.lat,y.lon,'NCA_Name')]);
+   if(!you.length)return;
+   classify(lpa,nca);drawAreas(lpa,nca);
+   try{const [wb,oc]=await Promise.all([polyAt(WBC,y.lat,y.lon,'wb_name'),polyAt(OPC,y.lat,y.lon,'opcat_name')]);
+    if(wb||oc){for(const s of sites)s.wsrm=wb&&inRings(wb.rings,s.lon,s.lat)?'within':oc&&inRings(oc.rings,s.lon,s.lat)?'neighbouring':'outside';
+     if(oc)L.polygon(oc.rings.map(r=>r.map(([x,yy])=>[yy,x])),{color:'#0e7c86',weight:1.5,fill:false,dashArray:'2 5',interactive:false}).addTo(areas);
+     const wn=sites.filter(s=>s.wsrm==='within').length,on=sites.filter(s=>s.wsrm==='neighbouring').length;
+     const wc=oc?all.filter(p=>p.status!=='Under Development'&&inRings(oc.rings,p.lon,p.lat)).length:0;
+     wcMsg=`<br><b>Watercourse units</b> use river catchments instead. Your site drains to the <b>${esc(wb?wb.name:'unknown')}</b> waterbody catchment, part of the <b>${esc(oc?oc.name:'unknown')}</b> operational catchment (dotted teal line): ${wn} gain site${wn===1?'':'s'} would count in full for watercourse units and ${on} at 0.75. ${wc} buyable woodland carbon project${wc===1?' is':'s are'} in the same operational catchment.`;}}catch(e){}
+   const n={within:0,neighbouring:0,outside:0};for(const s of sites)n[s.srm]++;
+   $('srmMsg').innerHTML=`Your site is in <b>${esc(lpa?lpa.name:'an unknown planning authority')}</b> (dashed blue line) and the <b>${esc(nca?nca.name.replace(/^the /i,''):'unknown')}</b> National Character Area (green line). <b>${n.within}</b> gain sites count in full, ${n.neighbouring} at 0.75 and ${n.outside} at 0.5 for area and hedgerow units.${wcMsg}`;
+   $('srmKey').hidden=false;$('srmKey').innerHTML=Object.entries(SRM).map(([k,v])=>`<div class="srmrow"><span class="dot" style="margin:0;background:${v.c}"></span>${v.t} (${v.m}): ${n[k]}</div>`).join('');
+  }catch(err){$('srmMsg').textContent='The boundary services didn’t respond, so spatial risk can’t be shown right now. Distances are still listed.';}}
+ if(!you.length)return;
+ drawGain();
+ const rank=s=>s.srm==='within'?0:s.srm==='neighbouring'?1:2;
+ const gs=[...sites].sort((a,b)=>(rank(a)-rank(b))||a.d-b.d).slice(0,6);
+ const ws=all.filter(woodVisible).sort((a,b)=>a.d-b.d).slice(0,5);
+ $('nearList').innerHTML=(england?`<p class="note" style="margin:10px 0 4px"><b>Gain sites</b>, best multiplier first</p><ol class="near">${li(gs,'g')}</ol>`:'')+
+  (ws.length?`<p class="note" style="margin:12px 0 4px"><b>Woodland carbon projects</b>, nearest first</p><ol class="near">${li(ws,'w')}</ol>`:'')+
+  `<p class="note" style="margin:8px 0 0">Straight-line distances. The multiplier is indicative: some register grid references are only accurate to 1 km, and watercourse units use river catchments instead. Your ecologist's metric decides. <a href="#bng">How it works</a></p>`;
+ wireList($('nearList'),gs,ws);
+ const pts2=[[y.lat,y.lon],...gs.slice(0,4).map(x=>[x.lat,x.lon])];if(lpa)pts2.push(...lpa.rings[0].filter((_,i)=>i%20===0).map(([x,yy])=>[yy,x]));
+ map.fitBounds(L.latLngBounds(pts2).pad(.15),{paddingTopLeft:[innerWidth>860?430:0,0],animate:!reduce()});
+}
+
+$('pcForm').addEventListener('submit',e=>{e.preventDefault();const qv=$('pc').value.trim();const box=$('loc');box.hidden=false;
+ if(!qv){box.className='status err';box.textContent=mode==='buyer'?'Enter one or more postcodes.':'Enter a postcode.';return}
+ if(!all.length&&mode==='buyer'){box.className='status';box.textContent='Still loading projects. Try again in a moment.';return}
+ mode==='buyer'?buyerSearch(qv):devSearch(qv.split(/[,;\n]/)[0].trim());});
+
+/* market overview */
+function bars(el,rows,col){const mx=Math.max(...rows.map(r=>r[1]));
+ $(el).innerHTML=rows.map(([l,v,c])=>`<div class="bar"><span>${esc(l)}</span><span class="tr"><span class="fl" style="width:${Math.max(.4,v/mx*100)}%;background:${c||col||'var(--moss)'}"></span></span><span class="v">${n0(v)}</span></div>`).join('');}
+bars('unitBars',[['Pending Issuance Units',14171000,'#7cb342'],['Woodland Carbon Units',12700,'#0b5d3b']]);
+bars('stageBars',[['Under development',1440,'#c3cbc6'],['Validated only',674,'#7cb342'],['Verified at year 5',231,'#0b5d3b']]);
+function drawPipe(r){const t={};for(const p of r)if(p.status==='Validated'&&p.v5>NOW){const y=new Date(p.v5).getUTCFullYear();t[y]=(t[y]||0)+1}
+ const ys=Object.keys(t).sort();if(!ys.length){$('pipeBars').innerHTML='<p class="note">No future dates in the current data.</p>';return}
+ bars('pipeBars',ys.map(y=>[y,t[y]]),'#7cb342');$('mktDate').textContent=fmtDate(new Date());}
+(()=>{const lpa=sites.filter(s=>s.lpa).length,rb=sites.length-lpa;const by={};for(const s of sites)if(!s.lpa){const k=s.body.replace(/,.*$/,'');by[k]=(by[k]||0)+1}
+ const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ const el=$('bngStats');if(!el)return;
+ el.innerHTML=`<div class="kpis"><div><b>${n0(sites.length)}</b><span>active gain sites on the register</span></div><div><b>${n0(lpa)}</b><span>secured through council planning agreements</span></div><div><b>${n0(rb)}</b><span>with a responsible body named on the register</span></div><div><b>£42k+</b><span>per statutory credit, the government's last-resort price</span></div></div><p>Organisations named on the register on the most sites:</p><div class="bars" id="rbBars"></div>`;
+ bars('rbBars',top,'#1d4e89');})();
+setMode(mode,true);drawShort();
+}
+
+</script>
+</body>
+</html>
