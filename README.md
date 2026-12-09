@@ -9,20 +9,21 @@ A free, independent map of UK nature market projects, built from official public
 
 ## Data sources
 - **Woodland Carbon Code projects:** Forestry Commission, read live (Open Government Licence). Contains, or is based on, information supplied by the Forestry Commission. © Crown copyright and database right 2026 Ordnance Survey AC0000814847.
-- **Biodiversity gain sites:** Natural England biodiversity gain site register (Open Government Licence, © Natural England).
+- **Biodiversity gain sites:** Natural England biodiversity gain site register. © Natural England 2024. © Crown Copyright and database rights 2026, Ordnance Survey AC0000851168. Open Government Licence. Personal data is not reproduced.
 - **Local planning authorities:** ONS (Open Government Licence).
 - **National Character Areas:** Natural England (Open Government Licence).
 - **River catchments:** Environment Agency WFD catchments, cycle 2, published by Defra (Open Government Licence).
 - **Postcodes:** postcodes.io, using ONS, OS and Royal Mail open data.
-- **Base maps:** Esri.
+- **Base maps:** OpenFreeMap (© OpenMapTiles, data © OpenStreetMap contributors, ODbL). Satellite: EOxCloudless 2025 by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025), CC BY-NC-SA 4.0.
 
 ## Principles
 - The colours show official register status only. They are not a rating of any project or organisation.
 - The site holds no personal data and no prices.
 - It is not advice.
+- No cookies or analytics are used. See the privacy section on the site.
 
 ## How it's built
-- A single static page using [Leaflet](https://leafletjs.com).
+- A single static page using [Leaflet](https://leafletjs.com) and [MapLibre](https://maplibre.org). Libraries and fonts (Inter, Instrument Serif, SIL Open Font Licence) are self-hosted.
 - The page queries the official ArcGIS services directly.
 - The gain site data was prepared in Python.
 
