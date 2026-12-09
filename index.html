@@ -710,7 +710,7 @@ async function loadCats(){$('filterCount').textContent='Finding the river catchm
   catIds=new Set();
   const hits=await Promise.all(catPolys.map(c=>q(SVC,{geometry:JSON.stringify({rings:c.rings,spatialReference:{wkid:4326}}),geometryType:'esriGeometryPolygon',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:'Project_ID',returnGeometry:'false'})));
   for(const h of hits)for(const f of h)catIds.add(f.attributes.Project_ID);
-  areas.clearLayers();for(const c of catPolys)L.polygon(c.rings.map(r=>r.map(([x,y])=>[y,x])),{color:'#0e7c86',weight:2,fillColor:'#0e7c86',fillOpacity:.05,interactive:false}).bindTooltip(c.name).addTo(areas);}
+  areas.clearLayers();for(const c of catPolys)halo(c.rings.map(r=>r.map(([x,y])=>[y,x])),{color:'#19b8c9',weight:2.5,fillColor:'#19b8c9',fillOpacity:.06,interactive:false}).bindTooltip(c.name);}
  catch(e){catPolys=[];$('filterCount').textContent='The catchment service didn\u2019t respond. Try again shortly.';}}
 function classify(lpa,nca){
  for(const s of sites){const x=s.lon,y=s.lat;
@@ -718,10 +718,11 @@ function classify(lpa,nca){
   else if((lpa&&lpa.nbrs.some(n=>inRings(n.rings,x,y)))||(nca&&nca.nbrs.some(n=>inRings(n.rings,x,y))))s.srm='neighbouring';
   else s.srm='outside';}
 }
+const halo=(ll,o)=>{L.polygon(ll,{color:'#ffffff',weight:(o.weight||2)+3,opacity:.85,fill:false,interactive:false}).addTo(areas);return L.polygon(ll,o).addTo(areas);};
 function drawAreas(lpa,nca){areas.clearLayers();
  const toLL=r=>r.map(ring=>ring.map(([x,y])=>[y,x]));
- if(lpa)L.polygon(toLL(lpa.rings),{color:'#1d4e89',weight:2,fill:false,dashArray:'6 4',interactive:false}).addTo(areas);
- if(nca)L.polygon(toLL(nca.rings),{color:'#00463c',weight:2,fill:false,interactive:false}).addTo(areas);
+ if(lpa)halo(toLL(lpa.rings),{color:'#3b82f6',weight:2.5,fill:false,dashArray:'7 5',interactive:false});
+ if(nca)halo(toLL(nca.rings),{color:'#ec4899',weight:3,fill:false,interactive:false});
 }
 function markYou(){youL.clearLayers();for(const y of you)L.circleMarker([y.lat,y.lon],{radius:9,color:'#fff',weight:3,fillColor:'#ff6f59',fillOpacity:1}).bindTooltip('Your site: '+y.pc).addTo(youL);}
 const li=(items,kind)=>items.map((x,i)=>`<li><button type="button" data-k="${kind}" data-i="${i}"><span>${esc(kind==='g'?x.ref+' · '+x.body:x.name)}${kind==='g'&&x.srm?` <span class="tag" style="background:${SRM[x.srm].c};${x.srm==='outside'?'color:#14201b':''}">${SRM[x.srm].m}</span>`:''}${kind==='w'?` <span class="dot" style="margin-left:4px;background:${COL[x.status]}"></span>`:''}${kind==='w'&&you.length>1?`<br><span class="note">near ${esc(x.near)}</span>`:''}</span><span class="km">${nf.format(x.d)} km</span></button></li>`).join('');
@@ -779,12 +780,12 @@ async function devSearch(qv){const box=$('loc');
    classify(lpa,nca);drawAreas(lpa,nca);
    try{const [wb,oc]=await Promise.all([polyAt(WBC,y.lat,y.lon,'wb_name'),polyAt(OPC,y.lat,y.lon,'opcat_name')]);
     if(wb||oc){for(const s of sites)s.wsrm=wb&&inRings(wb.rings,s.lon,s.lat)?'within':oc&&inRings(oc.rings,s.lon,s.lat)?'neighbouring':'outside';
-     if(oc)L.polygon(oc.rings.map(r=>r.map(([x,yy])=>[yy,x])),{color:'#0e7c86',weight:1.5,fill:false,dashArray:'2 5',interactive:false}).addTo(areas);
+     if(oc)halo(oc.rings.map(r=>r.map(([x,yy])=>[yy,x])),{color:'#19b8c9',weight:2.5,fill:false,dashArray:'2 6',interactive:false});
      const wn=sites.filter(s=>s.wsrm==='within').length,on=sites.filter(s=>s.wsrm==='neighbouring').length;
      const wc=oc?all.filter(p=>p.status!=='Under Development'&&inRings(oc.rings,p.lon,p.lat)).length:0;
      wcMsg=`<br><b>Watercourse units</b> use river catchments instead. Your site drains to the <b>${esc(wb?wb.name:'unknown')}</b> waterbody catchment, part of the <b>${esc(oc?oc.name:'unknown')}</b> operational catchment (dotted teal line): ${wn} gain site${wn===1?'':'s'} would count in full for watercourse units and ${on} at 0.75. ${wc} buyable woodland carbon project${wc===1?' is':'s are'} in the same operational catchment.`;}}catch(e){}
    const n={within:0,neighbouring:0,outside:0};for(const s of sites)n[s.srm]++;
-   $('srmMsg').innerHTML=`Your site is in <b>${esc(lpa?lpa.name:'an unknown planning authority')}</b> (dashed blue line) and the <b>${esc(nca?nca.name.replace(/^the /i,''):'unknown')}</b> National Character Area (green line). <b>${n.within}</b> gain sites count in full, ${n.neighbouring} at 0.75 and ${n.outside} at 0.5 for area and hedgerow units.${wcMsg}`;
+   $('srmMsg').innerHTML=`Your site is in <b>${esc(lpa?lpa.name:'an unknown planning authority')}</b> (dashed blue line) and the <b>${esc(nca?nca.name.replace(/^the /i,''):'unknown')}</b> National Character Area (pink line). <b>${n.within}</b> gain sites count in full, ${n.neighbouring} at 0.75 and ${n.outside} at 0.5 for area and hedgerow units.${wcMsg}`;
    $('srmKey').hidden=false;$('srmKey').innerHTML=Object.entries(SRM).map(([k,v])=>`<div class="srmrow"><span class="dot" style="margin:0;background:${v.c}"></span>${v.t} (${v.m}): ${n[k]}</div>`).join('');
   }catch(err){$('srmMsg').textContent='The boundary services didn’t respond, so spatial risk can’t be shown right now. Distances are still listed.';}}
  if(!you.length)return;
