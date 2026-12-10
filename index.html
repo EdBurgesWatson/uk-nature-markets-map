@@ -807,10 +807,10 @@ async function buyerSearch(raw){const box=$('loc');
  const list=raw.slice(0,25);
  box.className='status';box.textContent='Looking up '+list.length+' postcode'+(list.length>1?'s':'')+'…';
  let res;
- try{const j=await fetch('https://api.postcodes.io/postcodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({postcodes:list})}).then(x=>x.json());res=j.result||[];}
+ try{res=await lookupPcs(list);}
  catch(e){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
- const ok=res.filter(r=>r.result&&r.result.latitude!=null).map(r=>({pc:r.result.postcode,lat:r.result.latitude,lon:r.result.longitude}));
- const bad=res.filter(r=>!r.result||r.result.latitude==null).map(r=>r.query);
+ const ok=res.filter(x=>x.r).map(x=>({pc:x.r.pc,lat:x.r.lat,lon:x.r.lon}));
+ const bad=res.filter(x=>!x.r).map(x=>x.q);
  if(!ok.length){box.className='status err';box.textContent='None of those postcodes were found. Check them and try again.';return}
  you=ok;markYou();$('clearBtn').hidden=false;catPolys=[];if($('fRadius').value==='c')await loadCats();
  for(const p of all){const n=nearestYou(p);p.d=n.d;p.near=n.pc;}
@@ -822,14 +822,14 @@ async function buyerSearch(raw){const box=$('loc');
 async function devSearch(qv,fromPipe){const box=$('loc');if(!fromPipe)pipe=null;else if(pipe)pipe.one=true;
  box.className='status';box.textContent='Looking up '+qv+'…';
  let r;
- try{const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(qv)).then(x=>x.json());
-  if(j.status!==200||!j.result||j.result.latitude==null){box.className='status err';box.textContent='Postcode not found. Check it and try again.';return}
-  r=j.result;}catch(err){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
+ try{const [x]=await lookupPcs([qv.replace(/ AREA$/i,'').toUpperCase()]);
+  if(!x.r){box.className='status err';box.textContent='Postcode not found. Check it and try again.';return}
+  r={postcode:x.r.pc,latitude:x.r.lat,longitude:x.r.lon,country:x.r.country,admin_district:x.r.district,area:x.r.area};}catch(err){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
  you=[{pc:r.postcode,lat:r.latitude,lon:r.longitude}];const y=you[0];markYou();$('clearBtn').hidden=false;
  for(const p of all)p.d=dist(y.lat,y.lon,p.lat,p.lon);
  for(const s of sites){s.d=dist(y.lat,y.lon,s.lat,s.lon);s.srm=null;s.wsrm=null;}
  const england=r.country==='England';
- box.className='card';box.innerHTML=(fromPipe&&pipe?`<button type="button" class="ghostbtn" id="pipeBack" style="margin:-8px 0 6px -10px">← All your sites</button>`:'')+`<p class="kicker">Your site</p><h3>${esc(r.postcode)}</h3><p class="note" style="margin:0">${esc(r.admin_district||'')}${r.country?', '+esc(r.country):''}</p><p class="note" id="srmMsg">${england?'Working out the spatial risk multiplier for each gain site…':'Biodiversity net gain applies in England only, so spatial risk isn’t calculated here.'}</p><div id="nearList"></div>`;
+ box.className='card';box.innerHTML=(fromPipe&&pipe?`<button type="button" class="ghostbtn" id="pipeBack" style="margin:-8px 0 6px -10px">← All your sites</button>`:'')+`<p class="kicker">Your site</p><h3>${esc(r.postcode)}</h3><p class="note" style="margin:0">${esc(r.admin_district||'')}${r.country?', '+esc(r.country):''}</p>${r.area?`<p class="note" style="margin:6px 0 0">Using the centre of this postcode district, so results are approximate, especially near a boundary. Enter the full postcode for an exact answer.</p>`:''}<p class="note" id="srmMsg">${england?'Working out the spatial risk multiplier for each gain site…':'Biodiversity net gain applies in England only, so spatial risk isn’t calculated here.'}</p><div id="nearList"></div>`;
  if($('pipeBack'))$('pipeBack').onclick=()=>{pipe.one=false;renderPipe(true);};
  let lpa=null,nca=null,wcMsg='';const hf=$('fHab').value?' with '+esc((GLABEL[$('fHab').value]||$('fHab').value).toLowerCase().replace(/ \(.*$/,'')):'';
  if(england){try{[lpa,nca]=await Promise.all([areaAt(LPA,y.lat,y.lon,'LPA26NM'),areaAt(NCA,y.lat,y.lon,'NCA_Name')]);
@@ -878,10 +878,10 @@ function renderPipe(reset){if(!pipe)return;const box=$('loc');
  box.querySelectorAll('button[data-p]').forEach(b=>b.onclick=()=>devSearch(pipe.rows[+b.dataset.p].pc,true));}
 async function devPipeline(list){const box=$('loc');list=[...new Set(list.map(x=>x.toUpperCase()))].slice(0,10);
  box.className='status';box.textContent='Looking up '+list.length+' postcodes…';
- let res;try{const j=await fetch('https://api.postcodes.io/postcodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({postcodes:list})}).then(x=>x.json());res=j.result||[];}
+ let res;try{res=await lookupPcs(list);}
  catch(e){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
- const rows=res.filter(r=>r.result&&r.result.latitude!=null).map(r=>({pc:r.result.postcode,lat:r.result.latitude,lon:r.result.longitude,country:r.result.country}));
- const bad=res.filter(r=>!r.result||r.result.latitude==null).map(r=>r.query);
+ const rows=res.filter(x=>x.r).map(x=>({pc:x.r.pc,lat:x.r.lat,lon:x.r.lon,country:x.r.country,area:x.r.area}));
+ const bad=res.filter(x=>!x.r).map(x=>x.q);
  if(!rows.length){box.className='status err';box.textContent='None of those postcodes were found. Check them and try again.';return}
  const me=pipe={rows,bad};$('clearBtn').hidden=false;renderPipe(true);
  const late=ms=>new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms));
@@ -892,12 +892,27 @@ async function devPipeline(list){const box=$('loc');list=[...new Set(list.map(x=
 
 /* Reads UK postcodes however they're typed: any case, with or without the space,
    separated by commas, semicolons, new lines, slashes, "and", or just spaces. */
-function parsePostcodes(text){const pcs=[],bad=[];
+const OUT=/^[A-Z]{1,2}[0-9][A-Z0-9]?$/;
+/* Looks up full postcodes in one request, and postcode districts (e.g. EX36) one by one, using the district's centre. */
+async function lookupPcs(list){const full=list.filter(q=>q.includes(' ')),areas=list.filter(q=>!q.includes(' '));const out=new Map();
+ if(full.length){const j=await fetch('https://api.postcodes.io/postcodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({postcodes:full})}).then(x=>x.json());
+  for(const r of j.result||[])out.set(r.query.toUpperCase(),r.result&&r.result.latitude!=null?{pc:r.result.postcode,lat:r.result.latitude,lon:r.result.longitude,country:r.result.country,district:r.result.admin_district}:null);}
+ await Promise.all(areas.map(async q=>{try{const j=await fetch('https://api.postcodes.io/outcodes/'+encodeURIComponent(q)).then(x=>x.json());const r=j.result;
+  out.set(q,r&&r.latitude!=null?{pc:r.outcode+' area',lat:r.latitude,lon:r.longitude,country:(r.country||[])[0],district:(r.admin_district||[]).join(', '),area:true}:null);}catch(e){out.set(q,null)}}));
+ return list.map(q=>({q,r:out.get(q.toUpperCase())||null}));}
+function parsePostcodes(text){const pcs=[],bad=[];const FULL=/^([A-Z]{1,2}[0-9][A-Z0-9]?)([0-9][A-Z]{2})$/,RUN=/([A-Z]{1,2}[0-9][A-Z0-9]?)([0-9][A-Z]{2})/g;
+ const fmt=m=>m[1]+' '+m[2];
  for(const chunk of String(text).toUpperCase().split(/[,;\n\/|&+]+|\bAND\b/)){
-  const raw=chunk.trim(),s=raw.replace(/[^A-Z0-9]/g,'');if(!s)continue;
-  const re=/([A-Z]{1,2}[0-9][A-Z0-9]?)([0-9][A-Z]{2})/g;let m,last=0;
-  while((m=re.exec(s))){if(m.index>last)bad.push(s.slice(last,m.index));pcs.push(m[1]+' '+m[2]);last=re.lastIndex;}
-  if(last===0)bad.push(raw);else if(last<s.length)bad.push(s.slice(last));}
+  const w=chunk.split(/\s+/).map(x=>x.replace(/[^A-Z0-9]/g,'')).filter(Boolean);
+  for(let i=0;i<w.length;){let m;
+   if(i+2<w.length&&(m=(w[i]+w[i+1]+w[i+2]).match(FULL))){pcs.push(fmt(m));i+=3;continue}
+   if(i+1<w.length&&(m=(w[i]+w[i+1]).match(FULL))){pcs.push(fmt(m));i+=2;continue}
+   if((m=w[i].match(FULL))){pcs.push(fmt(m));i++;continue}
+   const all=[...w[i].matchAll(RUN)];
+   if(all.length>1&&all.map(x=>x[0]).join('')===w[i]){all.forEach(x=>pcs.push(fmt(x)));i++;continue}
+   if(OUT.test(w[i])&&i+1<w.length&&/^[0-9][A-Z0-9]{0,3}$/.test(w[i+1])){bad.push(w[i]+' '+w[i+1]);i+=2;continue}
+   if(OUT.test(w[i])){pcs.push(w[i]);i++;continue}
+   bad.push(w[i]);i++;}}
  return {pcs:[...new Set(pcs)],bad:[...new Set(bad)]};}
 $('pcForm').addEventListener('submit',e=>{e.preventDefault();const qv=$('pc').value.trim();const box=$('loc');box.hidden=false;const note=$('pcNote');note.hidden=true;
  if(!qv){box.className='status err';box.textContent=mode==='buyer'?'Enter one or more postcodes.':'Enter a postcode.';return}
