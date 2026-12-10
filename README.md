@@ -28,3 +28,7 @@ A free, independent map of UK nature market projects, built from official public
 - The gain site data was prepared in Python.
 
 Built by Ed Burges Watson, 2026.
+
+## Data refresh
+
+A GitHub Action (`.github/workflows/refresh.yml`) runs `scripts/refresh.mjs` every Monday at 06:23 UTC, and can be run by hand from the Actions tab. It reads Natural England's biodiversity gain site register and each site's record, writes `data/bng.json` (which the site loads), adds a summary row to `data/history.json`, and saves a dated copy in `data/snapshots/`. If the register returns far fewer sites than last time, or more than 10% of records fail, it saves nothing and the site keeps the last good data. Planning project names, planning references and land boundaries are not copied, and an unrecognised responsible body that doesn't look like an organisation is shown as "Responsible body named on the register". Woodland carbon projects are read live by the page; the job only records their counts by status for the history.
