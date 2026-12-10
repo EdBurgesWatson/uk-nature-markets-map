@@ -226,6 +226,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
    <button type="button" id="clearBtn" class="ghostbtn" hidden>Clear</button>
    <button type="submit">Search</button>
   </form>
+  <p class="note" id="pcNote" role="status" hidden style="margin:6px 4px 0"></p>
   <div id="buyerFilters" hidden>
    <p class="sec">Filter projects</p>
    <div class="chips" role="group" aria-label="Countries">
@@ -784,7 +785,7 @@ const li=(items,kind)=>items.map((x,i)=>`<li><button type="button" data-k="${kin
 function wireList(el,gs,ws){el.querySelectorAll('ol.near button').forEach(b=>b.onclick=()=>{const x=(b.dataset.k==='g'?gs:ws)[+b.dataset.i];b.dataset.k==='g'?showSite(x):showWood(x);map.setView([x.lat,x.lon],12,{animate:!reduce()})});}
 
 /* clear */
-function clearSearch(silent){you=[];pipe=null;catPolys=[];catIds=new Set();for(const s of sites)s.wsrm=null;youL.clearLayers();areas.clearLayers();
+function clearSearch(silent){you=[];pipe=null;$('pcNote').hidden=true;catPolys=[];catIds=new Set();for(const s of sites)s.wsrm=null;youL.clearLayers();areas.clearLayers();
  for(const s of sites){s.srm=null;s.d=undefined}for(const p of all){p.d=undefined;p.near=undefined}
  $('loc').hidden=true;$('loc').innerHTML='';$('sel').innerHTML='';curItem=null;$('srmKey').hidden=true;$('clearBtn').hidden=true;$('pc').value='';
  drawGain();drawWood();overview();}
@@ -803,7 +804,7 @@ function buyerList(){
  map.fitBounds(b.pad(.2),{paddingTopLeft:[innerWidth>860?430:0,0],animate:!reduce()});
 }
 async function buyerSearch(raw){const box=$('loc');
- const list=[...new Set(raw.split(/[,;\n]+/).map(x=>x.trim().toUpperCase()).filter(Boolean))].slice(0,25);
+ const list=raw.slice(0,25);
  box.className='status';box.textContent='Looking up '+list.length+' postcode'+(list.length>1?'s':'')+'…';
  let res;
  try{const j=await fetch('https://api.postcodes.io/postcodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({postcodes:list})}).then(x=>x.json());res=j.result||[];}
@@ -889,11 +890,24 @@ async function devPipeline(list){const box=$('loc');list=[...new Set(list.map(x=
   if(pipe===me&&!pipe.one)renderPipe();}));
 }
 
-$('pcForm').addEventListener('submit',e=>{e.preventDefault();const qv=$('pc').value.trim();const box=$('loc');box.hidden=false;
+/* Reads UK postcodes however they're typed: any case, with or without the space,
+   separated by commas, semicolons, new lines, slashes, "and", or just spaces. */
+function parsePostcodes(text){const pcs=[],bad=[];
+ for(const chunk of String(text).toUpperCase().split(/[,;\n\/|&+]+|\bAND\b/)){
+  const raw=chunk.trim(),s=raw.replace(/[^A-Z0-9]/g,'');if(!s)continue;
+  const re=/([A-Z]{1,2}[0-9][A-Z0-9]?)([0-9][A-Z]{2})/g;let m,last=0;
+  while((m=re.exec(s))){if(m.index>last)bad.push(s.slice(last,m.index));pcs.push(m[1]+' '+m[2]);last=re.lastIndex;}
+  if(last===0)bad.push(raw);else if(last<s.length)bad.push(s.slice(last));}
+ return {pcs:[...new Set(pcs)],bad:[...new Set(bad)]};}
+$('pcForm').addEventListener('submit',e=>{e.preventDefault();const qv=$('pc').value.trim();const box=$('loc');box.hidden=false;const note=$('pcNote');note.hidden=true;
  if(!qv){box.className='status err';box.textContent=mode==='buyer'?'Enter one or more postcodes.':'Enter a postcode.';return}
  if(!all.length&&mode==='buyer'){box.className='status';box.textContent='Still loading projects. Try again in a moment.';return}
- if(mode==='buyer')return buyerSearch(qv);
- const list=qv.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);list.length>1?devPipeline(list):devSearch(list[0]);});
+ const {pcs,bad}=parsePostcodes(qv);
+ if(bad.length){note.hidden=false;note.style.color='var(--you)';note.textContent='Couldn\u2019t read '+bad.map(b=>'\u201c'+b+'\u201d').join(', ')+' as a postcode. Check for a missing or extra character.';}
+ if(!pcs.length){box.className='status err';box.textContent='No postcode found in that. Try something like EX36 4HS.';return}
+ $('pc').value=pcs.join(', ');
+ if(mode==='buyer')return buyerSearch(pcs);
+ pcs.length>1?devPipeline(pcs):devSearch(pcs[0]);});
 
 /* market overview */
 function bars(el,rows,col){const mx=Math.max(...rows.map(r=>r[1]));
