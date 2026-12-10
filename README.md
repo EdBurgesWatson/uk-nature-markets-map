@@ -3,13 +3,13 @@
 A free, independent map of UK nature market projects, built from official public registers. Live at [naturemarketsmap.co.uk](https://naturemarketsmap.co.uk).
 
 ## What it does
-- **For developers:** shows every registered biodiversity gain site in England. Enter a postcode to see each site's spatial risk multiplier under the statutory biodiversity metric. Area and hedgerow units use planning authorities and National Character Areas, and watercourse units use river catchments.
+- **For developers:** shows every registered biodiversity gain site in England. Enter a postcode to see each site's spatial risk multiplier under the statutory biodiversity metric. Area and hedgerow units use planning authorities and National Character Areas, and watercourse units use river catchments. Search up to 10 postcodes at once, filter gain sites by the habitat they are creating or enhancing, and see each site's allocations to developments.
 - **For corporate buyers:** shows every UK Woodland Carbon Code project that is validated or verified, and when each is scheduled for verification. Buyers can search near several sites or within a river catchment, then shortlist projects and export them.
 - **Market overview:** official Woodland Carbon Code, Peatland Code and biodiversity net gain statistics in one place.
 
 ## Data sources
 - **Woodland Carbon Code projects:** Forestry Commission, read live (Open Government Licence). Contains, or is based on, information supplied by the Forestry Commission. © Crown copyright and database right 2026 Ordnance Survey AC0000814847.
-- **Biodiversity gain sites:** Natural England biodiversity gain site register. © Natural England 2024. © Crown Copyright and database rights 2026, Ordnance Survey AC0000851168. Open Government Licence. Personal data is not reproduced.
+- **Biodiversity gain sites:** Natural England biodiversity gain site register. © Natural England 2024. © Crown Copyright and database rights 2026, Ordnance Survey AC0000851168. Open Government Licence. Site list collected 9 December 2026; habitats and allocations from each site's register record, 10 December 2026. Personal data and planning project names are not reproduced.
 - **Local planning authorities:** ONS (Open Government Licence).
 - **National Character Areas:** Natural England (Open Government Licence).
 - **River catchments:** Environment Agency WFD catchments, cycle 2, published by Defra (Open Government Licence).
