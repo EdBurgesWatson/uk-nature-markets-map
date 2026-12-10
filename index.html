@@ -551,7 +551,7 @@ function route(){const h=(location.hash||'#map').slice(1);const v=views.includes
  for(const x of views)$('v-'+x).classList.toggle('on',x===v);
  document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
  if(v==='map'&&window.map)setTimeout(()=>map.invalidateSize(),0); if(v!=='map')scrollTo(0,0);}
-addEventListener('hashchange',route);route();
+addEventListener('hashchange',route);$('v-map').classList.add('on'); /* the map must be visible while it starts; route() runs once it has */
 
 /* map */
 const map=window.map=L.map('map',{preferCanvas:true,zoomSnap:.5,zoomControl:false}).setView([54.4,-4.2],6);
@@ -563,6 +563,7 @@ const sat=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_385
 function setBase(s){if(s){map.removeLayer(base);sat.addTo(map)}else{map.removeLayer(sat);base.addTo(map)}$('bmSat').setAttribute('aria-pressed',s);$('bmMap').setAttribute('aria-pressed',!s)}
 $('bmMap').onclick=()=>setBase(false);$('bmSat').onclick=()=>setBase(true);
 
+route();
 const areas=L.layerGroup().addTo(map),polys=L.layerGroup().addTo(map),pts=L.layerGroup().addTo(map),gain=L.layerGroup().addTo(map),youL=L.layerGroup().addTo(map);
 let catIds=new Set(),catPolys=[],all=[],you=[],mode=store.get('nmm-mode','dev');
 const nf=new Intl.NumberFormat('en-GB',{maximumFractionDigits:1});
@@ -697,7 +698,7 @@ function setMode(m,keep){mode=m;store.set('nmm-mode',m);
  $('stBng').hidden=m==='buyer';
  $('fDev').checked=m==='buyer';
  $('buyerFilters').hidden=m!=='buyer';$('bngLayer').hidden=m==='buyer';$('habRow').hidden=m==='buyer';
- $('pc').placeholder=m==='buyer'?'Postcodes of your sites, separated by commas':'Postcode, or several with commas';
+ $('pc').placeholder=m==='buyer'?'Postcodes of your sites, separated by commas':'One or more postcodes';
  $('modeNote').textContent=m==='buyer'?'Woodland carbon projects only. Add the postcodes of your offices, sites or stores to find projects near where you operate.':'Shows every registered biodiversity gain site. Search a postcode to see how much each one counts towards your net gain.';
  if(!keep)clearSearch(true);
  drawGain();drawWood();}
