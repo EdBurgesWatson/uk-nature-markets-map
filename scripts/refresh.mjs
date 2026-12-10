@@ -24,14 +24,23 @@ const prev = JSON.parse(fs.readFileSync('data/bng.json', 'utf8'));
 const names = JSON.parse(fs.readFileSync('scripts/body-names.json', 'utf8'));
 const prevSites = new Map(prev.bngdata.sites.map(s => [s.ref, s]));
 
-async function getJson(url, opts = {}, tries = 4) {
+// Polite by design: one request at a time, a pause between requests, and when the register
+// says "too many requests" (HTTP 429) we wait as long as it asks and slow down for the rest of the run.
+let gap = 2000;
+async function getJson(url, opts = {}, tries = 5) {
   for (let t = 1; t <= tries; t++) {
+    let wait = 5000 * t;
     try {
       const r = await fetch(url, { ...opts, headers: { 'User-Agent': UA, ...(opts.headers || {}) } });
       if (r.ok) return await r.json();
-      console.log(`HTTP ${r.status} for ${url} (try ${t})`);
+      if (r.status === 429) {
+        const ra = +r.headers.get('retry-after');
+        wait = Math.max(ra > 0 ? ra * 1000 : 0, 30000 * t);
+        gap = Math.min(gap + 1000, 6000);
+      }
+      console.log(`HTTP ${r.status} for ${url} (try ${t}); waiting ${Math.round(wait / 1000)}s`);
     } catch (e) { console.log(`${e.message} for ${url} (try ${t})`); }
-    await sleep(3000 * t);
+    await sleep(wait);
   }
   throw new Error('Failed: ' + url);
 }
@@ -121,10 +130,10 @@ async function worker() {
       failed++;
       if (prev.bnghab.sites[ref]) habs[ref] = prev.bnghab.sites[ref];
     }
-    await sleep(250);
+    await sleep(gap);
   }
 }
-await Promise.all([worker(), worker(), worker()]);
+await worker();
 console.log(`Records: ${active.length - failed} read, ${failed} failed (kept last week's where available)`);
 if (failed > active.length * 0.1) throw new Error(`${failed} records failed. Not saving.`);
 
