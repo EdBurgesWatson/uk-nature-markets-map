@@ -137,19 +137,23 @@ await worker();
 console.log(`Records: ${active.length - failed} read, ${failed} failed (kept last week's where available)`);
 if (failed > active.length * 0.1) throw new Error(`${failed} records failed. Not saving.`);
 
+// One-off corrections: on 10 Dec 2026 two existing sites were wrongly recorded as new.
+const FIRST_FIX = { 'BGS-250226001': '2026-12-09', 'BGS-120625003': '2026-12-09' };
 const sites = [];
 for (const x of active) {
   const ref = x.referenceNumber, old = prevSites.get(ref);
   if (habs[ref] && habs[ref][2]) continue; // removed on its record
   let s;
-  if (old && old.grid === x.gridReference) s = { ...old };
+  const norm = g => (g || '').replace(/\s/g, '').toUpperCase();
+  if (old && norm(old.grid) === norm(x.gridReference)) s = { ...old };
   else {
     const en = gridToEN(x.gridReference || '');
     if (!en) { console.log(`Skipping ${ref}: grid reference ${x.gridReference} not recognised`); continue; }
     const [lat, lon] = enToWgs84(en.E, en.N);
-    s = { ref, grid: x.gridReference, lat, lon, ...(old ? { body: old.body, lpa: old.lpa } : bodyName(x.responsibleBodies)), first: old?.first || today };
+    s = { ref, grid: x.gridReference, lat, lon, ...(old ? { body: old.body, lpa: old.lpa } : bodyName(x.responsibleBodies)), first: old ? (old.first || prev.bngdata.retrieved) : today };
   }
   if (!s.first) s.first = prev.bngdata.retrieved;
+  if (FIRST_FIX[ref]) s.first = FIRST_FIX[ref];
   sites.push(s);
 }
 
@@ -187,6 +191,6 @@ fs.writeFileSync('data/bng.json', json);
 fs.mkdirSync('data/snapshots', { recursive: true });
 fs.writeFileSync(`data/snapshots/${today}.json`, json);
 const hist = fs.existsSync('data/history.json') ? JSON.parse(fs.readFileSync('data/history.json', 'utf8')) : [];
-const keep = hist.filter(h => h.date !== today); keep.push(row);
+const keep = hist.filter(h => h.date !== today).map(h => h.date === '2026-12-10' && h.new_sites === 7 ? { ...h, new_sites: 5 } : h); keep.push(row);
 fs.writeFileSync('data/history.json', JSON.stringify(keep, null, 1));
 console.log('Saved', JSON.stringify(row));
