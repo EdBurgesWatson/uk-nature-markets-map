@@ -493,6 +493,15 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
   <tr><td>OpenFreeMap / OpenMapTiles / OpenStreetMap</td><td>OpenFreeMap; OpenStreetMap contributors</td><td>Base map</td><td>ODbL (data), free to use with attribution</td><td>Live</td></tr>
   <tr><td>EOxCloudless 2025</td><td>EOX IT Services GmbH, Copernicus Sentinel data</td><td>Satellite view</td><td>CC BY-NC-SA 4.0</td><td>2025</td></tr>
  </tbody></table>
+ <h2>Other free tools</h2>
+ <p>This site sits alongside other free ways to explore the same official data. Each does some things this site doesn't.</p>
+ <ul>
+  <li><a href="https://environment.data.gov.uk/biodiversity-net-gain" target="_blank" rel="noopener">Natural England's biodiversity gain site register</a>: the official source, with each site's boundary, habitats and allocations.</li>
+  <li><a href="https://www.bngmap.org/" target="_blank" rel="noopener">BNG Map</a>, hosted by The Wildlife Trusts: every registered gain site, updated daily, with planning authority and Character Area boundaries.</li>
+  <li><a href="https://bgs.bristoltrees.space/sites" target="_blank" rel="noopener">Bristol Tree Forum's register viewer</a>: the register as a sortable table, with habitat unit gains, Local Nature Recovery Strategy areas and deprivation data.</li>
+  <li><a href="https://www.woodlandcarboncode.org.uk/live-project-map" target="_blank" rel="noopener">The Woodland Carbon Code's live project map</a>: every project on the UK Land Carbon Registry, updated daily.</li>
+ </ul>
+ <p>Marketplaces and brokers also publish maps of the units they sell, often with prices and availability.</p>
  <h2>Known gaps</h2>
  <ul>
   <li>Peatland Code projects and nutrient credits aren't yet shown. Carbon units from other UK standards, such as the Wilder Carbon Standard, aren't covered either.</li>
@@ -512,13 +521,13 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
  <p>An independent, non-commercial project by Ed Burges Watson. It makes the UK's official nature market registers easier to search and understand. It isn't affiliated with any government body, registry, code, developer or broker, and earns nothing from any of them.</p>
  <p class="note">© 2026 Ed Burges Watson. The site's text, design and code are his; the data belongs to the publishers credited below. First published 9 December 2026.</p>
  <h2>Disclaimer</h2>
- <p>Project information is reproduced from official public sources as at the date shown, and may have changed since. Colours show registry status only. They are not a rating, ranking or assessment of the quality, integrity or impact of any project or organisation. Nothing on this site is investment, financial, legal, planning or purchasing advice. Always check the official registry and take your own professional advice before buying or relying on any unit.</p>
+ <p>Project information is reproduced from official public sources as at the date shown, and may have changed since. Colours show registry status only. They are not a rating, ranking or assessment of the quality, integrity or impact of any project or organisation. Nothing on this site is investment, financial, legal, planning or purchasing advice. Always check the official registry and take your own professional advice before buying or relying on any unit. Seller details are added only at the seller's request, and links to other organisations and tools are for information. Neither is an endorsement.</p>
  <h2>Corrections</h2>
- <p>If anything here is wrong or out of date, it will be corrected promptly once the official record confirms it. Email <a href="mailto:hello@naturemarketsmap.co.uk">hello@naturemarketsmap.co.uk</a> with a link to the official record, and the site will be corrected promptly.</p>
+ <p>If anything here is wrong or out of date, email <a href="mailto:hello@naturemarketsmap.co.uk">hello@naturemarketsmap.co.uk</a> with a link to the official record and it will be corrected.</p>
  <h2>Attribution</h2>
  <p>Contains, or is based on, information supplied by the Forestry Commission. © Crown copyright and database right 2026 Ordnance Survey AC0000814847. Licensed under the Open Government Licence v3.0.</p>
  <p>Biodiversity gain site register data: © Natural England 2024. © Crown Copyright and database rights 2026. Ordnance Survey AC0000851168. Licensed under the Open Government Licence v3.0. Personal data on the register is not reproduced.</p>
- <p>Local Planning Authority boundaries: Source: Office for National Statistics licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.</p>
+ <p>Local Planning Authority and UK country boundaries: Source: Office for National Statistics licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.</p>
  <p>National Character Areas: © Natural England copyright. Contains Ordnance Survey data © Crown copyright and database right 2023. Open Government Licence v3.0.</p>
  <p>River catchments: © Environment Agency copyright and/or database right 2014 and 2015. All rights reserved. Open Government Licence v3.0.</p>
  <p>Postcode data: contains OS data © Crown copyright and database right; contains Royal Mail data © Royal Mail copyright and database right; source: Office for National Statistics, licensed under the Open Government Licence v3.0.</p>
@@ -530,7 +539,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
  <ul>
   <li><b>Stored in your browser only:</b> your chosen view (developer or corporate) and any shortlist you build are kept in your own browser's local storage so they're there when you return. They never leave your device. You can clear them with the shortlist's Clear button or your browser settings.</li>
   <li><b>Services the page connects to:</b> to show the map and data, your browser requests information directly from the Forestry Commission, Office for National Statistics, Natural England and Defra map services (hosted on ArcGIS Online), postcodes.io, OpenFreeMap and EOX. Like any website, these services receive your IP address. Postcodes you search for are sent to postcodes.io to find their location, and the location is sent to the boundary services. The site itself is hosted on GitHub Pages, which keeps standard server logs.</li>
-  <li><b>Contact:</b> if you email hello@naturemarketsmap.co.uk, your message is used only to reply and to correct the site.</li>
+  <li><b>Contact:</b> if you email hello@naturemarketsmap.co.uk, your message is used only to reply, to correct the site, or to add seller details you have asked to be shown. If you ask for seller details to be added, the project name and website you send are published on the site; your own name and contact details are not. Emails are deleted once they are no longer needed, and you can ask for yours to be deleted at any time.</li>
  </ul>
 </div></section>
 
@@ -594,7 +603,15 @@ const setMin=()=>map.setMinZoom(Math.max(3,Math.floor(map.getBoundsZoom(LIM,fals
 setMin();addEventListener('resize',setMin);
 const base=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/positron',attributionControl:false,attribution:'<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const sat=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg',{maxZoom:17,maxNativeZoom:15,attribution:'<a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>'});
-function setBase(s){if(s){map.removeLayer(base);sat.addTo(map)}else{map.removeLayer(sat);base.addTo(map)}$('bmSat').setAttribute('aria-pressed',s);$('bmMap').setAttribute('aria-pressed',!s)}
+/* fade everything outside the UK, using the ONS country boundaries */
+map.createPane('mask');map.getPane('mask').style.zIndex=350;map.getPane('mask').style.pointerEvents='none';
+let ukMask=null;const maskStyle=sat=>({fillColor:sat?'#0f1512':'#e9ece8',fillOpacity:sat?.62:.7,stroke:false,interactive:false});
+(async()=>{try{const p=new URLSearchParams({where:'1=1',outFields:'CTRY24NM',returnGeometry:'true',outSR:'4326',maxAllowableOffset:'0.02',geometryPrecision:'3',f:'json'});
+ const j=await fetch('https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/Countries_December_2024_Boundaries_UK_BUC/FeatureServer/0/query?'+p).then(r=>r.json());
+ const area=r=>{let a=0;for(let i=0,k=r.length-1;i<r.length;k=i++)a+=(r[k][0]+r[i][0])*(r[k][1]-r[i][1]);return Math.abs(a/2)};
+ const holes=[];for(const f of j.features||[])for(const g of f.geometry.rings)if(area(g)>0.002)holes.push(g.map(([x,y])=>[y,x]));
+ if(holes.length)ukMask=L.polygon([[[-89,-179],[-89,179],[89,179],[89,-179]],...holes],{pane:'mask',...maskStyle(map.hasLayer(sat))}).addTo(map);}catch(e){}})();
+function setBase(s){if(s){map.removeLayer(base);sat.addTo(map)}else{map.removeLayer(sat);base.addTo(map)}if(ukMask)ukMask.setStyle(maskStyle(s));$('bmSat').setAttribute('aria-pressed',s);$('bmMap').setAttribute('aria-pressed',!s)}
 $('bmMap').onclick=()=>setBase(false);$('bmSat').onclick=()=>setBase(true);
 
 route();
