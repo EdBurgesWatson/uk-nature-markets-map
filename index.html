@@ -448,7 +448,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
  <ol>
   <li><b>Search your development's postcode</b> on the map. Gain sites in your planning authority or National Character Area count in full.</li>
   <li><b>Check the habitats</b> a site is creating or enhancing, shown in its profile here and in full on its register record. BNG trading rules mean you often need the same type of habitat you are losing.</li>
-  <li><b>Contact the seller.</b> Where the register names a responsible body (a conservation covenant holder), they can tell you who sells the units. Where it names a planning authority, the site is secured through a planning agreement with that council, which can point you to the landowner or broker.</li>
+  <li><b>Contact the seller.</b> Units are sold by the landowner or habitat bank, directly or through a broker or marketplace. The register doesn't name sellers. It names the responsible body (a conservation covenant holder) or the planning authority that holds the legal agreement, and neither usually sells units. A planning agreement is a public planning document that names the landowner. Where a seller has added its details, they appear on the site's profile.</li>
   <li><b>Get the allocation recorded.</b> The units must be allocated to your development on the register before you rely on them.</li>
  </ol>
  <p>For biodiversity net gain, off-site units must come from a site on Natural England's <a href="https://www.gov.uk/guidance/search-the-biodiversity-gain-sites-register">biodiversity gain sites register</a>, and the allocation to your development must be recorded there.</p>
@@ -495,7 +495,8 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
  </tbody></table>
  <h2>Known gaps</h2>
  <ul>
-  <li>Peatland Code projects and nutrient credits aren't yet shown.</li>
+  <li>Peatland Code projects and nutrient credits aren't yet shown. Carbon units from other UK standards, such as the Wilder Carbon Standard, aren't covered either.</li>
+  <li>The register doesn't publish seller or project names, so gain sites are shown by reference. Sellers can ask to add their public project name and website to their own site's profile. It's free, every seller gets the same format, and details are checked against the register before they're added.</li>
   <li>Gain sites are plotted at their register grid reference, which for some sites is accurate only to 1 km.</li>
   <li>Gain site data is refreshed weekly, so it can be up to a week behind the register. The register doesn't publish the total units a site generates, so units still available can't be shown. Ask a broker or marketplace, or the seller.</li>
   <li>Watercourse spatial risk uses cycle 2 river catchment boundaries, which may differ slightly from the current cycle 3 boundaries.</li>
@@ -686,6 +687,12 @@ function habHtml(s){if(!s.hab)return '';
   (s.A.length?`<p class="note" style="margin:6px 0 0">${nf.format(ha('C'))} ha created and ${nf.format(ha('E'))} ha enhanced in total.</p>`:''):'<p class="note" style="margin:0">None listed on the register record.</p>';
  h+=`<p class="sec" style="margin:16px 0 6px">Allocations to developments</p><p class="note" style="margin:0">`+(s.na?`<b>${s.na}</b> development${s.na>1?'s':''} in ${s.nl} planning authorit${s.nl>1?'ies':'y'} ha${s.na>1?'ve':'s'} been allocated units from this site so far: ${u2(s.u[0])} area, ${u2(s.u[1])} hedgerow and ${u2(s.u[2])} watercourse units.`:'No allocations to developments recorded yet.')+'</p>';
  return h;}
+/* seller details, added only at the seller's request and checked against the register: ref -> {name, url, added} */
+const SELLERS={};
+function sellerHtml(s){const x=SELLERS[s.ref];
+ if(x)return `<p class="sec" style="margin:16px 0 6px">Seller</p><p style="margin:0">${esc(x.name)}${x.url?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">Website ↗</a>`:''}</p><p class="note" style="margin:4px 0 0">Added at the seller's request on ${esc(x.added)}. Not an endorsement.</p>`;
+ const sub=encodeURIComponent('Seller details for '+s.ref),body=encodeURIComponent('Gain site reference: '+s.ref+'\nPublic project name:\nPublic website:\nYour name and role:\n\nWe check every request against the register before adding it. Adding details is free and every seller gets the same format.');
+ return `<p class="note" style="margin:14px 0 0">Is this your site? <a href="mailto:hello@naturemarketsmap.co.uk?subject=${sub}&body=${body}">Add your project name and website</a>, free.</p>`;}
 function showSite(s){
  const k=s.srm&&SRM[s.srm];
  card(`<p class="kicker">Biodiversity gain site</p><h3>${esc(s.ref)}</h3>
@@ -695,9 +702,9 @@ function showSite(s){
   <dt>Grid reference</dt><dd>${esc(s.grid)}</dd>${s.size?`<dt>Site size</dt><dd>${nf.format(s.size)} ha</dd>`:''}${s.start?`<dt>Works started</dt><dd>${fmtDate(new Date(s.start+'T12:00:00'))}</dd>`:''}${distRow(s)}
   ${s.wsrm?`<dt>Watercourse units</dt><dd>${SRM[s.wsrm].t} · ${SRM[s.wsrm].m} (river catchment rule)</dd>`:''}
   ${k?`<dt>Area and hedgerow units</dt><dd><span class="tag" style="background:${k.c};${s.srm==='outside'?'color:#14201b':''}">${k.t} · ${k.m}</span><br><span class="note">${k.d}</span></dd>`:''}</dl>
-  ${habHtml(s)}
+  ${habHtml(s)}${sellerHtml(s)}
   <a class="btnlink" href="${REG+encodeURIComponent(s.ref)}" target="_blank" rel="noopener">Open register record ↗</a><button type="button" class="btn2" id="slBtn">Add to shortlist</button>
-  <p class="note" style="margin:10px 0 0">${s.hab?'Habitats and allocations are as published on the register record. The register doesn\u2019t publish how many units a site generates in total, so it can\u2019t show how many are left.':'The register record lists the habitats being created or enhanced and any allocations to developments.'} ${s.lpa?'Ask the planning authority about buying units from this site.':'The responsible body can tell you who sells units from this site.'} <a href="#buying">How to buy</a></p>`,siteItem(s));
+  <p class="note" style="margin:10px 0 0">${s.hab?'Habitats and allocations are as published on the register record. The register doesn\u2019t publish how many units a site generates in total, so it can\u2019t show how many are left.':'The register record lists the habitats being created or enhanced and any allocations to developments.'} ${s.lpa?'The planning authority holds this site\u2019s legal agreement but doesn\u2019t sell its units. To buy, contact the landowner or habitat bank, or go through a broker or marketplace. The agreement is a public planning document and names the landowner.':'The responsible body holds this site\u2019s conservation covenant and checks it is delivered, but doesn\u2019t usually sell its units. To buy, contact the landowner or habitat bank, or go through a broker or marketplace.'} <a href="#buying">How to buy</a></p>`,siteItem(s));
 }
 
 /* filters */
