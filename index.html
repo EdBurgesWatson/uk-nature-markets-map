@@ -202,7 +202,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
  <symbol id="contours" viewBox="0 0 400 300"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M20 250c60-40 110-30 160-60s90-90 170-80"/><path d="M40 270c70-40 120-28 170-58s90-84 160-70"/><path d="M0 230c60-46 110-40 160-70s100-100 190-96"/><path d="M60 290c60-30 120-26 170-50s100-70 160-58"/><path d="M10 200c50-50 100-50 150-80s110-110 210-108"/><path d="M120 180c30-20 60-20 80-40s40-50 90-40"/><path d="M150 170c20-12 40-12 55-26s30-32 60-26"/></g></symbol>
 </defs></svg>
 <header>
- <a class="brand" href="#map" aria-label="UK Nature Markets Map, home"><svg width="26" height="26" style="color:#9ed36a"><use href="#mark"/></svg><b>UK Nature Markets Map</b></a>
+ <a class="brand" href="#map" aria-label="UK Nature Markets Map, back to the start" title="Back to the start"><svg width="26" height="26" style="color:#9ed36a"><use href="#mark"/></svg><b>UK Nature Markets Map</b></a>
  <div class="hseg" id="modeSeg" role="group" aria-label="Choose your view">
   <button type="button" data-m="dev" aria-pressed="true">Developers</button>
   <button type="button" data-m="buyer" aria-pressed="false">Corporate buyers</button>
@@ -862,7 +862,20 @@ function clearSearch(silent){you=[];pipe=null;$('pcNote').hidden=true;catPolys=[
  for(const s of sites){s.srm=null;s.d=undefined}for(const p of all){p.d=undefined;p.near=undefined}
  $('loc').hidden=true;$('loc').innerHTML='';$('sel').innerHTML='';curItem=null;$('srmKey').hidden=true;$('clearBtn').hidden=true;$('pc').value='';
  drawGain();drawWood();overview();}
-$('clearBtn').onclick=()=>{clearSearch();$('pc').focus();};
+$('clearBtn').onclick=()=>{resetAll();$('pc').focus();};
+/* clicking the logo or name resets everything: search, filters, layers, base map (the shortlist is kept) */
+function resetAll(){clearSearch(true);
+ $('fHab').value='';fillHab2();habCount();
+ document.querySelectorAll('.fCountry').forEach(c=>c.checked=true);$('fMinHa').value='0';$('fVerBy').value='0';$('fRadius').value='50';
+ $('fBng').checked=true;$('fVer').checked=true;$('fVal').checked=true;$('fDev').checked=mode==='buyer';
+ setBase(false);$('toast').classList.remove('on');
+ drawGain();drawWood();loadPolys();overview();
+ const side=$('sel').parentElement;if(side)side.scrollTo({top:0});updClear();}
+/* the Clear button shows whenever a search or a filter is active */
+function updClear(){const f=$('fHab').value||$('fMinHa').value!=='0'||$('fVerBy').value!=='0'||$('fRadius').value!=='50'||[...document.querySelectorAll('.fCountry')].some(c=>!c.checked);$('clearBtn').hidden=!(you.length||f||$('pc').value.trim());}
+['fHab','fHab2','fMinHa','fVerBy','fRadius'].forEach(id=>$(id).addEventListener('change',updClear));document.querySelectorAll('.fCountry').forEach(c=>c.addEventListener('change',updClear));
+$('pc').addEventListener('input',()=>{if(!$('pc').value.trim()&&(you.length||!$('loc').hidden))clearSearch(true);updClear();});
+document.querySelector('a.brand').addEventListener('click',()=>{if(location.hash&&location.hash!=='#map')return setTimeout(resetAll,0);resetAll();});
 
 /* corporate buyer: several sites */
 function buyerList(){
