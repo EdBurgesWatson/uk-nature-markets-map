@@ -272,7 +272,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
    <div class="layers" role="group" aria-label="Layers">
     <label class="layer" id="bngLayer"><input type="checkbox" id="fBng" checked style="--c:var(--bng)"><span><b><span class="dot" style="background:var(--bng);margin-right:6px"></span>Biodiversity gain sites</b> <span class="count" id="nBng"></span><span class="note">England's statutory register of off-site biodiversity units. After a postcode search they're shaded by spatial risk multiplier.</span></span></label>
     <div id="srmKey" class="note" hidden style="padding:0 10px 6px 58px"></div>
-    <div id="habRow" style="padding:0 10px 8px 58px"><label class="note" style="display:grid;gap:4px">Habitat being created or enhanced<select id="fHab"><option value="">Any habitat</option></select></label><p class="note" id="habCount" style="margin:4px 0 0"></p></div>
+    <div id="habRow" style="padding:0 10px 8px 58px"><label class="note" style="display:grid;gap:4px">Habitat being created or enhanced<select id="fHab"><option value="">Any habitat</option></select></label><label class="note" id="fHab2Row" hidden style="display:grid;gap:4px;margin-top:8px">Specific habitat<select id="fHab2"></select></label><p class="note" id="habCount" style="margin:4px 0 0"></p></div>
     <label class="layer"><input type="checkbox" id="fVer" checked style="--c:var(--moss)"><span><b><span class="dot" style="background:var(--moss);margin-right:6px"></span>Woodland carbon, verified</b> <span class="count" id="nVer"></span><span class="note">Carbon captured has been independently verified. Verified units (WCUs) can be issued.</span></span></label>
     <label class="layer"><input type="checkbox" id="fVal" checked style="--c:var(--sap)"><span><b><span class="dot" style="background:var(--sap);margin-right:6px"></span>Woodland carbon, validated</b> <span class="count" id="nVal"></span><span class="note">Plan independently checked. Units are Pending Issuance Units, forecasts of future capture.</span></span></label>
     <label class="layer"><input type="checkbox" id="fDev" style="--c:#8a9690"><span><b><span class="dot" style="background:#c3cbc6;margin-right:6px"></span>In development, not yet buyable</b> <span class="count" id="nDev"></span><span class="note">Registered projects with no units issued yet. Buyers sometimes agree forward purchases at this stage. The open data shows only some of them.</span></span></label>
@@ -335,7 +335,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
    <div><b>907</b><span>projects validated so far</span></div>
   </div>
   <h2>Forecast units dwarf verified ones</h2>
-  <p>For every verified Woodland Carbon Unit on the registry there are more than a thousand Pending Issuance Units, which are forecasts of future capture. This is the central fact of the UK market: reportable supply today is tiny, while forecast supply is large and arrives over decades.</p>
+  <p>For every verified Woodland Carbon Unit on the registry there are more than a thousand Pending Issuance Units, which are forecasts of future capture. So the units a company can report today are scarce, and most supply arrives over the coming decades.</p>
   <div class="bars" id="unitBars"></div>
   <table class="stack"><thead><tr><th>Who holds them</th><th class="n">Pending Issuance Units</th><th class="n">Woodland Carbon Units</th></tr></thead><tbody>
    <tr><td>Project developers (unsold)</td><td class="n">7,551,000</td><td class="n">1,300</td></tr>
@@ -510,6 +510,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
 <div class="col">
  <h2>About</h2>
  <p>An independent, non-commercial project by Ed Burges Watson. It makes the UK's official nature market registers easier to search and understand. It isn't affiliated with any government body, registry, code, developer or broker, and earns nothing from any of them.</p>
+ <p class="note">© 2026 Ed Burges Watson. The site's text, design and code are his; the data belongs to the publishers credited below. First published 9 December 2026.</p>
  <h2>Disclaimer</h2>
  <p>Project information is reproduced from official public sources as at the date shown, and may have changed since. Colours show registry status only. They are not a rating, ranking or assessment of the quality, integrity or impact of any project or organisation. Nothing on this site is investment, financial, legal, planning or purchasing advice. Always check the official registry and take your own professional advice before buying or relying on any unit.</p>
  <h2>Corrections</h2>
@@ -611,12 +612,18 @@ const spec=t=>{const i=(t||'').indexOf(' - ');t=i>0?t.slice(i+3):(t||'');return 
 if(HAB)for(const s of BNG.sites){const h=HAB.sites[s.ref];if(!h)continue;
  const [size,start,removed,A,H,W,na,u,ls]=h,mk=a=>a.map(([t,i,v])=>({t:HAB.T[t],i,v}));
  Object.assign(s,{removed:!!removed,size,start,A:mk(A),H:mk(H),W:mk(W),na,u,nl:ls,hab:true});
- s.groups=new Set([...s.A.map(x=>broad(x.t)),...(s.H.length?['Hedgerows']:[]),...(s.W.length?['Watercourses']:[])]);}
+ s.groups=new Set([...s.A.map(x=>broad(x.t)),...(s.H.length?['Hedgerows']:[]),...(s.W.length?['Watercourses']:[])]);
+ s.specs=new Set([...s.A.map(x=>x.t),...s.H.map(x=>'H|'+x.t),...s.W.map(x=>'W|'+x.t)]);}
 const sites=BNG.sites.filter(s=>!s.removed);
-const siteVisible=s=>{const v=$('fHab').value;return !v||(s.groups&&s.groups.has(v));};
+const siteVisible=s=>{const v=$('fHab').value,v2=$('fHab2').value;if(!v)return true;if(!s.groups||!s.groups.has(v))return false;return !v2||s.specs.has(v2);};
+/* specific habitats within the chosen broad group, most common first */
+function fillHab2(){const g=$('fHab').value,row=$('fHab2Row'),sel=$('fHab2');row.hidden=!g;if(!g){sel.innerHTML='';return}
+ const c={};for(const s of sites){if(!s.specs)continue;for(const k of s.specs){const isH=k.startsWith('H|'),isW=k.startsWith('W|');const ok=g==='Hedgerows'?isH:g==='Watercourses'?isW:(!isH&&!isW&&broad(k)===g);if(ok)c[k]=(c[k]||0)+1}}
+ sel.innerHTML=`<option value="">All ${esc((GLABEL[g]||g).replace(/ \(.*$/,'').toLowerCase())}</option>`+Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<option value="${esc(k)}">${esc(spec(k.replace(/^[HW]\|/,'')))} (${n})</option>`).join('');}
 const GLABEL={Hedgerows:'Hedgerows (hedgerow units)',Watercourses:'Rivers, streams and ditches (watercourse units)'};
 (()=>{const c={};for(const s of sites)if(s.groups)for(const g of s.groups)c[g]=(c[g]||0)+1;
  $('fHab').insertAdjacentHTML('beforeend',Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([g,n])=>`<option value="${esc(g)}">${esc(GLABEL[g]||g)} (${n})</option>`).join(''));})();
+function habLabel(){const v=$('fHab').value,v2=$('fHab2').value;if(!v)return '';return v2?spec(v2.replace(/^[HW]\|/,'')):(GLABEL[v]||v).replace(/ \(.*$/,'');}
 function habCount(){const v=$('fHab').value;$('habCount').textContent=v?`Showing ${n0(sites.filter(siteVisible).length)} of ${n0(sites.length)} gain sites.`:'';}
 $('nBng').textContent=n0(sites.length);$('sBng').textContent=n0(sites.length);
 
@@ -731,7 +738,8 @@ function drawWood(){pts.clearLayers();let n=0,v=0;
 $('fDev').onchange=$('fVerBy').onchange=()=>{drawWood();loadPolys();if(mode==='buyer'&&you.length)buyerList()};
 $('fVer').onchange=$('fVal').onchange=()=>{drawWood();loadPolys();if(mode==='buyer'&&you.length)buyerList()};
 $('fBng').onchange=drawGain;
-$('fHab').onchange=()=>{habCount();drawGain();if(mode!=='dev')return;if(pipe&&!pipe.one)renderPipe();else if(you.length)devSearch(you[0].pc,!!pipe);};
+const habChanged=()=>{habCount();drawGain();if(mode!=='dev')return;if(pipe&&!pipe.one)renderPipe();else if(you.length)devSearch(you[0].pc,!!pipe);};
+$('fHab').onchange=()=>{fillHab2();habChanged();};$('fHab2').onchange=habChanged;
 document.querySelectorAll('.fCountry').forEach(c=>c.onchange=()=>{drawWood();if(you.length)buyerList()});
 $('fMinHa').onchange=()=>{drawWood();if(you.length)buyerList()};
 $('fRadius').onchange=async()=>{if($('fRadius').value==='c'&&you.length)await loadCats();else areas.clearLayers();drawWood();if(you.length)buyerList()};
@@ -879,7 +887,7 @@ async function devSearch(qv,fromPipe){const box=$('loc');if(!fromPipe)pipe=null;
  const england=r.country==='England';
  box.className='card';box.innerHTML=(fromPipe&&pipe?`<button type="button" class="ghostbtn" id="pipeBack" style="margin:-8px 0 6px -10px">← All your sites</button>`:'')+`<p class="kicker">Your site</p><h3>${esc(r.postcode)}</h3><p class="note" style="margin:0">${esc(r.admin_district||'')}${r.country?', '+esc(r.country):''}</p>${r.area?`<p class="note" style="margin:6px 0 0">Using the centre of this postcode district, so results are approximate, especially near a boundary. Enter the full postcode for an exact answer.</p>`:''}<p class="note" id="srmMsg">${england?'Working out the spatial risk multiplier for each gain site…':'Biodiversity net gain applies in England only, so spatial risk isn’t calculated here.'}</p><div id="unitCalc"></div><div id="nearList"></div>`;
  if($('pipeBack'))$('pipeBack').onclick=()=>{pipe.one=false;renderPipe(true);};
- let lpa=null,nca=null,wcMsg='';const hf=$('fHab').value?' with '+esc((GLABEL[$('fHab').value]||$('fHab').value).toLowerCase().replace(/ \(.*$/,'')):'';
+ let lpa=null,nca=null,wcMsg='';const hf=$('fHab').value?' with '+esc(habLabel().toLowerCase()):'';
  if(england){try{[lpa,nca]=await Promise.all([areaAt(LPA,y.lat,y.lon,'LPA26NM'),areaAt(NCA,y.lat,y.lon,'NCA_Name')]);
    if(!you.length)return;
    classify(lpa,nca);drawAreas(lpa,nca);
@@ -929,7 +937,7 @@ function srmCounts(lpa,nca){const n={within:0,neighbouring:0};
 function renderPipe(reset){if(!pipe)return;const box=$('loc');
  if(reset){you=pipe.rows.map(r=>({pc:r.pc,lat:r.lat,lon:r.lon}));markYou();areas.clearLayers();for(const s of sites){s.srm=null;s.wsrm=null;s.d=undefined}$('srmKey').hidden=true;$('sel').innerHTML='';drawGain();
   map.fitBounds(L.latLngBounds(you.map(y=>[y.lat,y.lon])).pad(.4),{paddingTopLeft:[innerWidth>860?430:0,0],maxZoom:10,animate:!reduce()});}
- const hf=$('fHab').value?' Counts include only gain sites with '+esc((GLABEL[$('fHab').value]||$('fHab').value).toLowerCase())+'.':'';
+ const hf=$('fHab').value?' Counts include only gain sites with '+esc(habLabel().toLowerCase())+'.':'';
  box.className='card';box.innerHTML=`<p class="kicker">Your sites</p><h3>${pipe.rows.length} location${pipe.rows.length>1?'s':''}</h3>
   <p class="note" style="margin:0">Registered gain sites that would count in full (1.0) or at 0.75 for area and hedgerow units, for each of your sites.${hf} Select a site for the full picture.</p>
   <table class="pipe"><thead><tr><th>Your site</th><th style="text-align:right">At 1.0</th><th style="text-align:right">At 0.75</th></tr></thead><tbody>${pipe.rows.map((r,i)=>{const c=r.lpa||r.nca?srmCounts(r.lpa,r.nca):null;
