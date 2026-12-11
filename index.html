@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UK Nature Markets Map</title>
 <meta name="description" content="Find registered biodiversity gain sites and woodland carbon projects across the UK. Enter a postcode to see each gain site's BNG spatial risk multiplier. Plain-English guides for developers and corporate buyers.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://naturemarketsmap.co.uk/">
+<meta property="og:title" content="UK Nature Markets Map">
+<meta property="og:description" content="Free, independent search of England's registered biodiversity gain sites and UK woodland carbon projects, using official data. Enter a postcode to see which gain sites count in full towards biodiversity net gain.">
+<meta property="og:image" content="https://naturemarketsmap.co.uk/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="leaflet.css">
 <link rel="stylesheet" href="maplibre-gl.css">
 <style>
@@ -112,7 +121,7 @@ select{font:14px Inter,sans-serif;padding:9px 10px;border-radius:10px;border:1px
 .hseg button{background:transparent;color:rgba(255,255,255,.75);font-weight:500;font-size:13.5px;min-height:34px;padding:6px 14px}
 .hseg button:hover{background:rgba(255,255,255,.08);color:#fff}
 .hseg button[aria-pressed=true]{background:#fff;color:var(--forest)}
-#gate{position:absolute;inset:0;z-index:900;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 30% 20%,rgba(16,41,31,.78),rgba(16,41,31,.92));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:auto;animation:fade .35s ease-out}
+#gate{position:absolute;inset:0;z-index:1001;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 30% 20%,rgba(16,41,31,.78),rgba(16,41,31,.92));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:auto;animation:fade .35s ease-out}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .gin{max-width:860px;width:100%;color:#fff;text-align:center}
 .gin h1{font-size:clamp(36px,5.4vw,60px);margin:10px 0 12px}
@@ -127,7 +136,7 @@ select{font:14px Inter,sans-serif;padding:9px 10px;border-radius:10px;border:1px
 .gopt[data-m=dev] .go{color:var(--bng)}
 .gfine{font-size:13px;color:rgba(255,255,255,.65);margin-top:22px}
 .gfine a{color:#fff}
-@media(max-width:860px){.hseg{order:3;margin:0 0 6px}#gate{position:fixed;top:0}}
+@media(max-width:860px){.hseg{order:3;margin:0 0 6px}#gate{position:fixed;top:0;z-index:1100;place-items:start center;padding-top:32px}}
 @media(max-width:640px){.gopts{grid-template-columns:1fr}.gt{font-size:26px}}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:8px 0 8px}
 .kpis div{background:var(--soft);border-radius:14px;padding:16px}
@@ -204,7 +213,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
   <div class="gin">
    <svg width="40" height="40" style="color:#9ed36a" aria-hidden="true"><use href="#leaf"/></svg>
    <h1 id="gateT">Find nature units across the UK</h1>
-   <p>Official register data on biodiversity gain sites and woodland carbon projects, made easy to search. Who are you buying for?</p>
+   <p>Official register data on biodiversity gain sites and woodland carbon projects, made easy to search, so money for nature recovery goes to the right places. Who are you buying for?</p>
    <div class="gopts">
     <button type="button" class="gopt" data-m="dev"><span class="gk">Developers and planning consultants</span><span class="gt">Meet biodiversity net gain</span><span class="gd">Enter your site's postcode to see every registered gain site in England and how much each one counts towards your 10%.</span><span class="go">Open the developer view →</span></button>
     <button type="button" class="gopt" data-m="buyer"><span class="gk">Companies and sustainability teams</span><span class="gt">Buy UK carbon units</span><span class="gd">Find validated and verified woodland carbon projects near where you operate, then shortlist and export them.</span><span class="go">Open the buyer view →</span></button>
@@ -365,6 +374,10 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
   <li><b>Off-site units next.</b> Buy biodiversity units from a registered gain site elsewhere. Every off-site gain must be recorded on Natural England's biodiversity gain site register and legally secured for at least 30 years.</li>
   <li><b>Statutory credits last.</b> Buy credits from the government only if neither of the above is possible. They are priced deliberately high.</li>
  </ol>
+ <h2>How buying units pays for nature recovery</h2>
+ <p>When you buy off-site units, the money pays a landowner to create or improve habitat and to look after it for at least 30 years. That commitment is set out in a habitat management and monitoring plan and secured by a legal agreement, either a planning obligation with the local planning authority or a conservation covenant with a responsible body. The landowner reports on progress at set intervals, and the agreement can be enforced if the habitat isn't delivered.</p>
+ <p>Registered gain sites in England already cover more than 13,000 hectares, much of it new or improved grassland, woodland, wetland and hedgerow. Choosing well matters for nature as well as cost:</p>
+ <ul><li><b>Buy close to your development.</b> Habitat recovered in the same landscape replaces what your site affects, which is what the spatial risk multiplier rewards.</li><li><b>Check what is being created.</b> Each gain site's profile on the map lists the habitats being created or enhanced.</li><li><b>Ask who is responsible.</b> The register names the planning authority or responsible body that holds the agreement and receives the monitoring reports.</li></ul>
  <h2>How units are measured</h2>
  <p>An ecologist measures your site's habitats with the <b>statutory biodiversity metric</b>. It produces three separate kinds of unit, which can't be added together or swapped for each other:</p>
  <ul><li><b>Area habitat units</b>: grassland, woodland, heath, wetland and so on.</li><li><b>Hedgerow units.</b></li><li><b>Watercourse units</b>: rivers, streams and ditches.</li></ul>
@@ -559,6 +572,10 @@ const map=window.map=L.map('map',{preferCanvas:true,zoomSnap:.5,zoomControl:fals
 L.control.zoom({position:'topright'}).addTo(map);
 const overview=()=>map.fitBounds(UK,{paddingTopLeft:[innerWidth>860?430:10,10],paddingBottomRight:[10,10],animate:!reduce()});
 overview();
+const LIM=L.latLngBounds([[48.6,-11.8],[61.2,4.2]]);
+map.setMaxBounds(LIM);map.options.maxBoundsViscosity=1;
+const setMin=()=>map.setMinZoom(Math.max(3,Math.floor(map.getBoundsZoom(LIM,false)*2)/2));
+setMin();addEventListener('resize',setMin);
 const base=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/positron',attributionControl:false,attribution:'<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const sat=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg',{maxZoom:17,maxNativeZoom:15,attribution:'<a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>'});
 function setBase(s){if(s){map.removeLayer(base);sat.addTo(map)}else{map.removeLayer(sat);base.addTo(map)}$('bmSat').setAttribute('aria-pressed',s);$('bmMap').setAttribute('aria-pressed',!s)}
