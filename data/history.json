@@ -2,7 +2,7 @@
  {
   "date": "2026-12-10",
   "gain_sites": 445,
-  "new_sites": 7,
+  "new_sites": 5,
   "gain_ha": 13381,
   "created_ha": 6441,
   "enhanced_ha": 5569,
@@ -11,6 +11,25 @@
   "area_units_allocated": 4305.63,
   "hedgerow_units_allocated": 76.85,
   "watercourse_units_allocated": 31.92,
+  "woodland_projects": {
+   "Verified": 244,
+   "Not Delivered": 18,
+   "Validated": 626,
+   "Under Development": 194
+  }
+ },
+ {
+  "date": "2026-12-14",
+  "gain_sites": 446,
+  "new_sites": 1,
+  "gain_ha": 13383,
+  "created_ha": 6441,
+  "enhanced_ha": 5570,
+  "allocations": 3755,
+  "sites_with_allocations": 280,
+  "area_units_allocated": 4344.84,
+  "hedgerow_units_allocated": 76.94,
+  "watercourse_units_allocated": 31.94,
   "woodland_projects": {
    "Verified": 244,
    "Not Delivered": 18,
