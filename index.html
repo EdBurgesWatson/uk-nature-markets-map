@@ -712,12 +712,7 @@ function habHtml(s){if(!s.hab)return '';
  h+=`<p class="sec" style="margin:16px 0 6px">Allocations to developments</p><p class="note" style="margin:0">`+(s.na?`<b>${s.na}</b> development${s.na>1?'s':''} in ${s.nl} planning authorit${s.nl>1?'ies':'y'} ha${s.na>1?'ve':'s'} been allocated units from this site so far: ${u2(s.u[0])} area, ${u2(s.u[1])} hedgerow and ${u2(s.u[2])} watercourse units.`:'No allocations to developments recorded yet.')+'</p>';
  return h;}
 /* seller details, added only at the seller's request and checked against the register: ref -> {name, url, added} */
-const SELLERS={
- 'BGS-080225001':{name:'Skinners Nature Reserve, Nature Impact',url:'https://www.natureimpact.world/wealden-bng-habitat-bank',added:'14 December 2026'},
- 'BGS-110225001':{name:'Kensham Nature Reserve, Nature Impact',url:'https://www.natureimpact.world/tunbridge-wells-ashford-bng-habitat-bank',added:'14 December 2026'},
- 'BGS-070426002':{name:'Wrotham Hill Nature Reserve, Nature Impact',url:'https://www.natureimpact.world/tonbridge-mailing-bng-habitat-bank',added:'14 December 2026'},
- 'BGS-280626001':{name:'Betchworth Park, Nature Impact',url:'https://www.natureimpact.world/mole-valley-bng-habitat-bank',added:'14 December 2026'}
-};
+const SELLERS={};
 function sellerHtml(s){const x=SELLERS[s.ref];
  if(x)return `<p class="sec" style="margin:16px 0 6px">Seller</p><p style="margin:0">${esc(x.name)}${x.url?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">Website ↗</a>`:''}</p><p class="note" style="margin:4px 0 0">Added at the seller's request on ${esc(x.added)}. Not an endorsement.</p>`;
  const sub=encodeURIComponent('Seller details for '+s.ref),body=encodeURIComponent('Gain site reference: '+s.ref+'\nPublic project name:\nPublic website:\nYour name and role:\n\nWe check every request against the register before adding it. Adding details is free and every seller gets the same format.');
