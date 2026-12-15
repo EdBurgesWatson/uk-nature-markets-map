@@ -244,8 +244,8 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
   </div>
   <p class="note" id="modeNote" style="margin:0 2px"></p>
   <form class="pc" id="pcForm" role="search">
-   <label for="pc" style="position:absolute;left:-9999px">Postcode</label>
-   <input id="pc" name="pc" autocomplete="postal-code" placeholder="Your site's postcode">
+   <label for="pc" style="position:absolute;left:-9999px">Postcode, place or project name</label>
+   <input id="pc" name="pc" autocomplete="off" placeholder="Postcode, town, name or BGS ref">
    <button type="button" id="clearBtn" class="ghostbtn" hidden>Clear</button>
    <button type="submit">Search</button>
   </form>
@@ -489,7 +489,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
   <tr><td>National Character Areas</td><td>Natural England</td><td>Spatial risk multiplier</td><td>Open Government Licence v3.0</td><td>Read live</td></tr>
   <tr><td>WFD river waterbody and operational catchments (cycle 2)</td><td>Environment Agency, via Defra</td><td>Watercourse spatial risk, catchment filter</td><td>Open Government Licence v3.0</td><td>Read live</td></tr>
   <tr><td>Statutory biodiversity credit prices; statutory metric user guide</td><td>Defra, GOV.UK</td><td>Guides and prices</td><td>Open Government Licence v3.0</td><td>Updated 3 Nov 2026</td></tr>
-  <tr><td>postcodes.io</td><td>Ideal Postcodes, on OS, Royal Mail and ONS open data</td><td>Postcode search</td><td>Open data, with attribution</td><td>Live</td></tr>
+  <tr><td>postcodes.io</td><td>Ideal Postcodes, on OS, Royal Mail and ONS open data (place names from OS Open Names, contains OS data © Crown copyright and database right)</td><td>Postcode and place name search</td><td>Open data, with attribution</td><td>Live</td></tr>
   <tr><td>OpenFreeMap / OpenMapTiles / OpenStreetMap</td><td>OpenFreeMap; OpenStreetMap contributors</td><td>Base map</td><td>ODbL (data), free to use with attribution</td><td>Live</td></tr>
   <tr><td>EOxCloudless 2025</td><td>EOX IT Services GmbH, Copernicus Sentinel data</td><td>Satellite view</td><td>CC BY-NC-SA 4.0</td><td>2025</td></tr>
  </tbody></table>
@@ -775,8 +775,8 @@ function setMode(m,keep){mode=m;store.set('nmm-mode',m);
  $('stBng').hidden=m==='buyer';
  $('fDev').checked=m==='buyer';
  $('buyerFilters').hidden=m!=='buyer';$('bngLayer').hidden=m==='buyer';$('habRow').hidden=m==='buyer';
- $('pc').placeholder=m==='buyer'?'Postcodes of your sites, separated by commas':'One or more postcodes';
- $('modeNote').textContent=m==='buyer'?'Woodland carbon projects only. Add the postcodes of your offices, sites or stores to find projects near where you operate.':'Shows every registered biodiversity gain site. Search a postcode to see how much each one counts towards your net gain.';
+ $('pc').placeholder=m==='buyer'?'Postcodes, towns or project names':'Postcode, town, name or BGS ref';
+ $('modeNote').textContent=m==='buyer'?'Woodland carbon projects only. Search by project name, or add the postcodes or towns of your offices, sites or stores, separated by commas, to find projects near where you operate.':'Shows every registered biodiversity gain site. Search by postcode, town or village, project or seller name, or gain site reference (BGS-…). A location shows how much each site counts towards your net gain.';
  if(!keep)clearSearch(true);
  drawGain();drawWood();}
 document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{$('gate').hidden=true;if(b.dataset.m!==mode)setMode(b.dataset.m);if(location.hash&&location.hash!=='#map'&&!['#buyers','#bng'].includes(location.hash))return;location.hash=b.dataset.m==='buyer'&&location.hash==='#bng'?'#buyers':b.dataset.m==='dev'&&location.hash==='#buyers'?'#bng':location.hash||'#map';});
@@ -896,10 +896,10 @@ function buyerList(){
 }
 async function buyerSearch(raw){const box=$('loc');
  const list=raw.slice(0,25);
- box.className='status';box.textContent='Looking up '+list.length+' postcode'+(list.length>1?'s':'')+'…';
+ box.className='status';box.textContent='Looking up '+list.length+' location'+(list.length>1?'s':'')+'…';
  let res;
- try{res=await lookupPcs(list);}
- catch(e){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
+ try{res=await resolveMany(list);}
+ catch(e){box.className='status err';box.textContent='Location lookup is unavailable right now. Try again shortly.';return}
  const ok=res.filter(x=>x.r).map(x=>({pc:x.r.pc,lat:x.r.lat,lon:x.r.lon}));
  const bad=res.filter(x=>!x.r).map(x=>x.q);
  if(!ok.length){box.className='status err';box.textContent='None of those postcodes were found. Check them and try again.';return}
@@ -913,14 +913,14 @@ async function buyerSearch(raw){const box=$('loc');
 async function devSearch(qv,fromPipe){const box=$('loc');if(!fromPipe)pipe=null;else if(pipe)pipe.one=true;
  box.className='status';box.textContent='Looking up '+qv+'…';
  let r;
- try{const [x]=await lookupPcs([qv.replace(/ AREA$/i,'').toUpperCase()]);
-  if(!x.r){box.className='status err';box.textContent='Postcode not found. Check it and try again.';return}
-  r={postcode:x.r.pc,latitude:x.r.lat,longitude:x.r.lon,country:x.r.country,admin_district:x.r.district,area:x.r.area};}catch(err){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
- you=[{pc:r.postcode,lat:r.latitude,lon:r.longitude}];const y=you[0];markYou();$('clearBtn').hidden=false;
+ try{const [x]=await resolveMany([qv.replace(/ AREA$/i,'')]);
+  if(!x.r){box.className='status err';box.textContent=isPcLike(qv)?'Postcode not found. Check it and try again.':'Place not found. Check the spelling or try a postcode.';return}
+  r={postcode:x.r.pc,latitude:x.r.lat,longitude:x.r.lon,country:x.r.country,admin_district:x.r.district,area:x.r.area,place:x.r.place};}catch(err){box.className='status err';box.textContent='Location lookup is unavailable right now. Try again shortly.';return}
+ you=[{pc:r.postcode,q:qv,lat:r.latitude,lon:r.longitude}];const y=you[0];markYou();$('clearBtn').hidden=false;
  for(const p of all)p.d=dist(y.lat,y.lon,p.lat,p.lon);
  for(const s of sites){s.d=dist(y.lat,y.lon,s.lat,s.lon);s.srm=null;s.wsrm=null;}
  const england=r.country==='England';
- box.className='card';box.innerHTML=(fromPipe&&pipe?`<button type="button" class="ghostbtn" id="pipeBack" style="margin:-8px 0 6px -10px">← All your sites</button>`:'')+`<p class="kicker">Your site</p><h3>${esc(r.postcode)}</h3><p class="note" style="margin:0">${esc(r.admin_district||'')}${r.country?', '+esc(r.country):''}</p>${r.area?`<p class="note" style="margin:6px 0 0">Using the centre of this postcode district, so results are approximate, especially near a boundary. Enter the full postcode for an exact answer.</p>`:''}<p class="note" id="srmMsg">${england?'Working out the spatial risk multiplier for each gain site…':'Biodiversity net gain applies in England only, so spatial risk isn’t calculated here.'}</p><div id="unitCalc"></div><div id="nearList"></div>`;
+ box.className='card';box.innerHTML=(fromPipe&&pipe?`<button type="button" class="ghostbtn" id="pipeBack" style="margin:-8px 0 6px -10px">← All your sites</button>`:'')+`<p class="kicker">Your site</p><h3>${esc(r.postcode)}</h3><p class="note" style="margin:0">${esc(r.admin_district||'')}${r.country?', '+esc(r.country):''}</p>${r.place?`<p class="note" style="margin:6px 0 0">Using the centre of ${esc(r.postcode.replace(/\s*\(.*$/,''))}, so results are approximate, especially near a boundary. Enter your site's postcode for an exact answer.</p>`:r.area?`<p class="note" style="margin:6px 0 0">Using the centre of this postcode district, so results are approximate, especially near a boundary. Enter the full postcode for an exact answer.</p>`:''}<p class="note" id="srmMsg">${england?'Working out the spatial risk multiplier for each gain site…':'Biodiversity net gain applies in England only, so spatial risk isn’t calculated here.'}</p><div id="unitCalc"></div><div id="nearList"></div>`;
  if($('pipeBack'))$('pipeBack').onclick=()=>{pipe.one=false;renderPipe(true);};
  let lpa=null,nca=null,wcMsg='';const hf=$('fHab').value?' with '+esc(habLabel().toLowerCase()):'';
  if(england){try{[lpa,nca]=await Promise.all([areaAt(LPA,y.lat,y.lon,'LPA26NM'),areaAt(NCA,y.lat,y.lon,'NCA_Name')]);
@@ -936,7 +936,7 @@ async function devSearch(qv,fromPipe){const box=$('loc');if(!fromPipe)pipe=null;
    $('srmMsg').innerHTML=`Your site is in <b>${esc(lpa?lpa.name:'an unknown planning authority')}</b> (dashed blue line) and the <b>${esc(nca?nca.name.replace(/^the /i,''):'unknown')}</b> National Character Area (pink line). <b>${n.within}</b> gain sites${hf} count in full, ${n.neighbouring} at 0.75 and ${n.outside} at 0.5 for area and hedgerow units.${wcMsg}`;
    unitCalc();
    $('srmKey').hidden=false;$('srmKey').innerHTML=Object.entries(SRM).map(([k,v])=>`<div class="srmrow"><span class="dot" style="margin:0;background:${v.c}"></span>${v.t} (${v.m}): ${n[k]}</div>`).join('');
-  }catch(err){$('srmMsg').innerHTML='The government boundary services are slow to respond, so spatial risk can’t be shown yet. Distances are still listed. <button type="button" class="ghostbtn" id="srmRetry" style="margin-left:-6px">Try again</button>';const b=$('srmRetry');if(b)b.onclick=()=>devSearch(you[0].pc,!!pipe);}}
+  }catch(err){$('srmMsg').innerHTML='The government boundary services are slow to respond, so spatial risk can’t be shown yet. Distances are still listed. <button type="button" class="ghostbtn" id="srmRetry" style="margin-left:-6px">Try again</button>';const b=$('srmRetry');if(b)b.onclick=()=>devSearch(you[0].q||you[0].pc,!!pipe);}}
  if(!you.length)return;
  drawGain();
  const rank=s=>s.srm==='within'?0:s.srm==='neighbouring'?1:2;
@@ -980,13 +980,13 @@ function renderPipe(reset){if(!pipe)return;const box=$('loc');
   ${pipe.bad.length?`<p class="note" style="color:var(--you);margin:8px 0 0">Not found: ${pipe.bad.map(esc).join(', ')}</p>`:''}
   <p class="note" style="margin:8px 0 0">Up to 10 postcodes. Indicative only: your ecologist's metric decides. <a href="#bng">How it works</a></p>`;
  box.querySelectorAll('button[data-p]').forEach(b=>b.onclick=()=>devSearch(pipe.rows[+b.dataset.p].pc,true));}
-async function devPipeline(list){const box=$('loc');list=[...new Set(list.map(x=>x.toUpperCase()))].slice(0,10);
- box.className='status';box.textContent='Looking up '+list.length+' postcodes…';
- let res;try{res=await lookupPcs(list);}
+async function devPipeline(list){const box=$('loc');list=[...new Set(list)].slice(0,10);
+ box.className='status';box.textContent='Looking up '+list.length+' locations…';
+ let res;try{res=await resolveMany(list);}
  catch(e){box.className='status err';box.textContent='Postcode lookup is unavailable right now. Try again shortly.';return}
  const rows=res.filter(x=>x.r).map(x=>({pc:x.r.pc,lat:x.r.lat,lon:x.r.lon,country:x.r.country,area:x.r.area}));
  const bad=res.filter(x=>!x.r).map(x=>x.q);
- if(!rows.length){box.className='status err';box.textContent='None of those postcodes were found. Check them and try again.';return}
+ if(!rows.length){box.className='status err';box.textContent='None of those locations were found. Check them and try again.';return}
  const me=pipe={rows,bad};$('clearBtn').hidden=false;renderPipe(true);
  const late=ms=>new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms));
  await Promise.all(rows.filter(r=>r.country==='England').map(async r=>{
@@ -1018,15 +1018,69 @@ function parsePostcodes(text){const pcs=[],bad=[];const FULL=/^([A-Z]{1,2}[0-9][
    if(OUT.test(w[i])){pcs.push(w[i]);i++;continue}
    bad.push(w[i]);i++;}}
  return {pcs:[...new Set(pcs)],bad:[...new Set(bad)]};}
+/* Place names: towns and villages from OS Open Names, via postcodes.io. */
+const PLACE_RANK={City:0,Town:1,'Suburban Area':2,Village:3,Hamlet:4,'Other Settlement':5};
+const placeCache=new Map(),normName=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+async function lookupPlace(q){const k=normName(q);if(placeCache.has(k))return placeCache.get(k);
+ const pm=String(q).match(/^(.*?)\s*\((.*)\)\s*$/),bare=pm?pm[1]:q,inArea=pm?normName(pm[2]):'';
+ const j=await fetch('https://api.postcodes.io/places?limit=100&q='+encodeURIComponent(bare)).then(x=>x.json());
+ const seen=new Set(),list=[];
+ for(const r of j.result||[]){if(r.latitude==null||!(r.local_type in PLACE_RANK))continue;
+  const nm=(r.name_1_lang==='cym'&&r.name_2)||r.name_1,district=String(r.district_borough||r.county_unitary||'').split(' - ').pop(),label=nm+(district&&normName(district)!==normName(nm)?' ('+district+')':'');
+  if(seen.has(normName(label)))continue;seen.add(normName(label));
+  if(inArea&&normName(district)!==inArea&&normName(nm)!==inArea)continue;
+  list.push({name:nm,label,lat:r.latitude,lon:r.longitude,country:r.country,district,type:r.local_type,exact:[r.name_1,r.name_2].some(x=>x&&normName(x)===normName(bare))});}
+ list.sort((a,b)=>(b.exact-a.exact)||(PLACE_RANK[a.type]-PLACE_RANK[b.type]));
+ for(const x of list)if(!placeCache.has(normName(x.label)))placeCache.set(normName(x.label),[x]);
+ placeCache.set(k,list);return list;}
+const isPcLike=q=>/^\s*[A-Z]{1,2}[0-9]/i.test(q);
+/* Looks up a mix of postcodes and place names, in the same shape as lookupPcs. */
+async function resolveMany(list){const pcs=list.filter(isPcLike),names=list.filter(q=>!isPcLike(q));
+ const out=new Map();
+ if(pcs.length)for(const x of await lookupPcs(pcs.map(q=>q.toUpperCase())))out.set(x.q.toUpperCase(),x.r);
+ await Promise.all(names.map(async q=>{try{const p=(await lookupPlace(q))[0];
+  out.set(q.toUpperCase(),p?{pc:p.label,lat:p.lat,lon:p.lon,country:p.country,district:p.district,area:true,place:true}:null);}catch(e){out.set(q.toUpperCase(),null)}}));
+ return list.map(q=>({q,r:out.get(q.toUpperCase())||null}));}
+/* Splits what was typed into postcodes and names. Commas, semicolons and new lines separate entries. */
+function readQuery(text){const items=[],bad=[];
+ for(const ch of String(text).split(/[,;\n|]+/).map(x=>x.trim()).filter(Boolean)){
+  if(/^BGS-?\d{6,}$/i.test(ch.replace(/\s/g,''))){items.push({ref:ch.replace(/\s/g,'').toUpperCase().replace(/^BGS-?/,'BGS-')});continue}
+  if(isPcLike(ch)){const p=parsePostcodes(ch);items.push(...p.pcs.map(q=>({q})));bad.push(...p.bad);continue}
+  items.push({q:ch,name:true});}
+ return {items,bad};}
+function runSearch(list){$('pc').value=list.join(', ');
+ if(mode==='buyer')return buyerSearch(list);
+ list.length>1?devPipeline(list):devSearch(list[0]);}
+/* One name on its own: offer matching places, gain site sellers and woodland projects. */
+async function nameSearch(q){const box=$('loc');box.className='status';box.textContent='Searching for '+q+'…';
+ const t=normName(q);
+ const wood=t.length<3?[]:all.filter(p=>normName(p.name).includes(t)).slice(0,8);
+ const sell=t.length<3||mode==='buyer'?[]:sites.filter(s=>SELLERS[s.ref]&&normName(SELLERS[s.ref].name).includes(t));
+ let places=[],failed=false;try{places=(await lookupPlace(q)).slice(0,6);}catch(e){failed=true}
+ if(normName($('pc').value)!==t)return;
+ if(places.length&&places[0].exact&&(places.length===1||!places[1].exact)&&!wood.length&&!sell.length)return runSearch([places[0].label]);
+ if(!places.length&&!wood.length&&!sell.length){box.className='status err';box.textContent=failed?'Place search is unavailable right now. Try a postcode instead.':'Nothing found for “'+q+'”. Try a postcode, a town or village, a gain site reference (BGS-…) or a project name.';return}
+ const btn=(k,i,main,sub)=>`<li><button type="button" class="main" data-k="${k}" data-i="${i}"><span>${esc(main)}${sub?`<br><span class="note">${esc(sub)}</span>`:''}</span></button></li>`;
+ box.className='card';box.innerHTML=`<p class="kicker">Results for “${esc(q)}”</p>`+
+  (places.length?`<p class="note" style="margin:8px 0 4px"><b>Places</b>, search from here</p><ol class="near">${places.map((p,i)=>btn('p',i,p.label,p.type+(p.country?', '+p.country:''))).join('')}</ol>`:'')+
+  (sell.length?`<p class="note" style="margin:12px 0 4px"><b>Gain sites</b></p><ol class="near">${sell.map((s,i)=>btn('s',i,SELLERS[s.ref].name,s.ref)).join('')}</ol>`:'')+
+  (wood.length?`<p class="note" style="margin:12px 0 4px"><b>Woodland carbon projects</b></p><ol class="near">${wood.map((p,i)=>btn('w',i,p.name,p.status)).join('')}</ol>`:'');
+ box.querySelectorAll('button.main').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;
+  if(b.dataset.k==='p'){const p=places[i];placeCache.set(normName(p.label),[p]);return runSearch([p.label]);}
+  const x=b.dataset.k==='s'?sell[i]:wood[i];b.dataset.k==='s'?showSite(x):showWood(x);map.setView([x.lat,x.lon],12,{animate:!reduce()});});}
 $('pcForm').addEventListener('submit',e=>{e.preventDefault();const qv=$('pc').value.trim();const box=$('loc');box.hidden=false;const note=$('pcNote');note.hidden=true;
- if(!qv){box.className='status err';box.textContent=mode==='buyer'?'Enter one or more postcodes.':'Enter a postcode.';return}
+ if(!qv){box.className='status err';box.textContent=mode==='buyer'?'Enter one or more postcodes or towns.':'Enter a postcode, town or project name.';return}
  if(!all.length&&mode==='buyer'){box.className='status';box.textContent='Still loading projects. Try again in a moment.';return}
- const {pcs,bad}=parsePostcodes(qv);
- if(bad.length){note.hidden=false;note.style.color='var(--you)';note.textContent='Couldn\u2019t read '+bad.map(b=>'\u201c'+b+'\u201d').join(', ')+' as a postcode. Check for a missing or extra character.';}
- if(!pcs.length){box.className='status err';box.textContent='No postcode found in that. Try something like EX36 4HS.';return}
- $('pc').value=pcs.join(', ');
- if(mode==='buyer')return buyerSearch(pcs);
- pcs.length>1?devPipeline(pcs):devSearch(pcs[0]);});
+ const {items,bad}=readQuery(qv);
+ if(bad.length){note.hidden=false;note.style.color='var(--you)';note.textContent='Couldn’t read '+bad.map(b=>'“'+b+'”').join(', ')+' as a postcode. Check for a missing or extra character.';}
+ const ref=items.find(x=>x.ref);
+ if(ref&&items.length===1){const s=sites.find(x=>x.ref===ref.ref);
+  if(!s||mode==='buyer'){box.className='status err';box.textContent=s?'Gain sites are shown in the developer view.':'No registered gain site with the reference '+ref.ref+'.';return}
+  box.hidden=true;showSite(s);map.setView([s.lat,s.lon],12,{animate:!reduce()});return}
+ const qs=[...new Set(items.filter(x=>x.q).map(x=>x.q))];
+ if(!qs.length){box.className='status err';box.textContent='Nothing to search for in that. Try something like EX36 4HS or Dorking.';return}
+ if(qs.length===1&&items[0].name)return nameSearch(qs[0]);
+ runSearch(qs);});
 
 /* market overview */
 function bars(el,rows,col){const mx=Math.max(...rows.map(r=>r[1]));
