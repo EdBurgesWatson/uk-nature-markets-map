@@ -194,6 +194,7 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script data-goatcounter="https://naturemarketsmap.goatcounter.com/count" async src="goatcounter.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -535,10 +536,11 @@ footer{border-top:1px solid var(--line);padding:14px max(2.4vw,16px);font-size:1
  <p>Satellite imagery: <a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025), licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</p>
  <p>Statistics are reproduced, with attribution, from the Woodland Carbon Code, the IUCN UK Peatland Programme and GOV.UK, as cited on each page. Woodland Carbon Code, Peatland Code and other names are used only to describe the schemes and do not imply endorsement.</p>
  <h2>Privacy</h2>
- <p>This site uses no cookies, analytics or advertising, and doesn't ask you for any personal information.</p>
+ <p>This site uses no cookies or advertising, and doesn't ask you for any personal information.</p>
  <ul>
   <li><b>Stored in your browser only:</b> your chosen view (developer or corporate) and any shortlist you build are kept in your own browser's local storage so they're there when you return. They never leave your device. You can clear them with the shortlist's Clear button or your browser settings.</li>
   <li><b>Services the page connects to:</b> to show the map and data, your browser requests information directly from the Forestry Commission, Office for National Statistics, Natural England and Defra map services (hosted on ArcGIS Online), postcodes.io, OpenFreeMap and EOX. Like any website, these services receive your IP address. Postcodes you search for are sent to postcodes.io to find their location, and the location is sent to the boundary services. The site itself is hosted on GitHub Pages, which keeps standard server logs.</li>
+  <li><b>Visitor counts:</b> the site uses <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly analytics service, to count page views and how features are used (for example, that a search or a download happened). It sets no cookies and doesn't identify you. Nothing you type into the search box is sent to it. GoatCounter receives your IP address, browser type, screen size and the referring site, and uses them only to produce anonymous totals. See <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter's privacy policy</a>.</li>
   <li><b>Contact:</b> if you email hello@naturemarketsmap.co.uk, your message is used only to reply, to correct the site, or to add seller details you have asked to be shown. If you ask for seller details to be added, the project name and website you send are published on the site; your own name and contact details are not. Emails are deleted once they are no longer needed, and you can ask for yours to be deleted at any time.</li>
  </ul>
 </div></section>
@@ -651,7 +653,7 @@ let toastT;function toast(msg){$('toastMsg').textContent=msg;$('toast').classLis
 function openShort(){$('toast').classList.remove('on');const el=$('shortlist'),side=el.parentElement,beh=reduce()?'auto':'smooth';
  if(side.scrollHeight>side.clientHeight+4&&getComputedStyle(side).overflowY!=='visible')side.scrollTo({top:el.offsetTop-12,behavior:beh});else el.scrollIntoView({block:'start',behavior:beh});
  el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');}
-function toggleShort(item){const had=inShort(item.k);if(had)short=short.filter(x=>x.k!==item.k);else short.push(item);store.set('nmm-shortlist',short);drawShort();
+function toggleShort(item){const had=inShort(item.k);if(!had)track('shortlist/add');if(had)short=short.filter(x=>x.k!==item.k);else short.push(item);store.set('nmm-shortlist',short);drawShort();
  toast(had?'Removed from shortlist':'Added to shortlist ('+short.length+')');}
 const woodItem=p=>({k:'w'+p.id,type:'Woodland carbon',name:p.name,status:p.status,nv:(nextVer(p)||{}).ms?fm(nextVer(p).ms):'',country:p.country,ha:p.ha?Math.round(p.ha*10)/10:'',id:p.id,link:p.link||'',lat:p.lat,lon:p.lon});
 const siteItem=s=>({k:'g'+s.ref,type:'Biodiversity gain site',name:s.ref,status:'Registered',country:'England',ha:'',id:s.ref,link:REG+encodeURIComponent(s.ref),body:s.body,lat:s.lat,lon:s.lon});
@@ -666,7 +668,7 @@ function drawShort(){
  el.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const x=short[+b.dataset.i];map.setView([x.lat,x.lon],12,{animate:!reduce()});
   if(x.k[0]==='w'){const p=all.find(p=>'w'+p.id===x.k);if(p)showWood(p)}else{const s=sites.find(s=>'g'+s.ref===x.k);if(s)showSite(s)}});
  el.querySelectorAll('button[data-x]').forEach(b=>b.onclick=()=>{short.splice(+b.dataset.x,1);store.set('nmm-shortlist',short);drawShort();refreshCardBtn();});
- $('slCsv').onclick=()=>exportCsv();$('slCopy').onclick=()=>copyList();$('slClear').onclick=()=>{short=[];store.set('nmm-shortlist',short);drawShort();refreshCardBtn();};
+ $('slCsv').onclick=()=>{track('shortlist/download');exportCsv();};$('slCopy').onclick=()=>{track('shortlist/copy');copyList();};$('slClear').onclick=()=>{short=[];store.set('nmm-shortlist',short);drawShort();refreshCardBtn();};
 }
 $('slPill').onclick=openShort;$('toastBtn').onclick=openShort;
 function rows(){const head=['Type','Name or reference','Status','Next scheduled verification','Country','Mapped area (ha)','Project ID','Register record','Planning authority or responsible body','Nearest of your sites','Distance (km)','Data source','Data as at'];
@@ -712,6 +714,10 @@ function habHtml(s){if(!s.hab)return '';
  h+=`<p class="sec" style="margin:16px 0 6px">Allocations to developments</p><p class="note" style="margin:0">`+(s.na?`<b>${s.na}</b> development${s.na>1?'s':''} in ${s.nl} planning authorit${s.nl>1?'ies':'y'} ha${s.na>1?'ve':'s'} been allocated units from this site so far: ${u2(s.u[0])} area, ${u2(s.u[1])} hedgerow and ${u2(s.u[2])} watercourse units.`:'No allocations to developments recorded yet.')+'</p>';
  return h;}
 /* seller details, added only at the seller's request and checked against the register: ref -> {name, url, added} */
+/* Anonymous usage counts (GoatCounter: no cookies, nothing typed is ever sent). */
+const track=(path,title)=>{try{const g=window.goatcounter;if(g&&g.count)g.count({path,title:title||path,event:true});}catch(e){}};
+addEventListener('hashchange',()=>{try{const g=window.goatcounter;if(g&&g.count&&location.hash)g.count({path:'/'+location.hash});}catch(e){}});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-track]');if(a)track('click/'+a.dataset.track);});
 const SELLERS={
  'BGS-280626001':{name:'Betchworth Park, Nature Impact',url:'https://www.natureimpact.world/mole-valley-bng-habitat-bank',added:'14 December 2026'},
  'BGS-080225001':{name:'Skinners Nature Reserve, Nature Impact',url:'https://www.natureimpact.world/wealden-bng-habitat-bank',added:'14 December 2026'},
@@ -719,9 +725,9 @@ const SELLERS={
  'BGS-110225001':{name:'Kensham Nature Reserve, Nature Impact',url:'https://www.natureimpact.world/tunbridge-wells-ashford-bng-habitat-bank',added:'14 December 2026'}
 };
 function sellerHtml(s){const x=SELLERS[s.ref];
- if(x)return `<p class="sec" style="margin:16px 0 6px">Seller</p><p style="margin:0">${esc(x.name)}${x.url?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">Website ↗</a>`:''}</p><p class="note" style="margin:4px 0 0">Added at the seller's request on ${esc(x.added)}. Not an endorsement.</p>`;
+ if(x)return `<p class="sec" style="margin:16px 0 6px">Seller</p><p style="margin:0">${esc(x.name)}${x.url?` · <a href="${esc(x.url)}" target="_blank" rel="noopener" data-track="seller-website">Website ↗</a>`:''}</p><p class="note" style="margin:4px 0 0">Added at the seller's request on ${esc(x.added)}. Not an endorsement.</p>`;
  const sub=encodeURIComponent('Seller details for '+s.ref),body=encodeURIComponent('Gain site reference: '+s.ref+'\nPublic project name:\nPublic website:\nYour name and role:\n\nWe check every request against the register before adding it. Adding details is free and every seller gets the same format.');
- return `<p class="note" style="margin:14px 0 0">Is this your site? <a href="mailto:hello@naturemarketsmap.co.uk?subject=${sub}&body=${body}">Add your project name and website</a>, free.</p>`;}
+ return `<p class="note" style="margin:14px 0 0">Is this your site? <a href="mailto:hello@naturemarketsmap.co.uk?subject=${sub}&body=${body}" data-track="seller-request">Add your project name and website</a>, free.</p>`;}
 function showSite(s){
  const k=s.srm&&SRM[s.srm];
  card(`<p class="kicker">Biodiversity gain site</p><h3>${esc(s.ref)}</h3>
@@ -779,8 +785,8 @@ function setMode(m,keep){mode=m;store.set('nmm-mode',m);
  $('modeNote').textContent=m==='buyer'?'Woodland carbon projects only. Search by project name, or add the postcodes or towns of your offices, sites or stores, separated by commas, to find projects near where you operate.':'Shows every registered biodiversity gain site. Search by postcode, town or village, project or seller name, or gain site reference (BGS-…). A location shows how much each site counts towards your net gain.';
  if(!keep)clearSearch(true);
  drawGain();drawWood();}
-document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{$('gate').hidden=true;if(b.dataset.m!==mode)setMode(b.dataset.m);if(location.hash&&location.hash!=='#map'&&!['#buyers','#bng'].includes(location.hash))return;location.hash=b.dataset.m==='buyer'&&location.hash==='#bng'?'#buyers':b.dataset.m==='dev'&&location.hash==='#buyers'?'#bng':location.hash||'#map';});
-document.querySelectorAll('.gopt').forEach(b=>b.onclick=()=>{setMode(b.dataset.m);$('gate').hidden=true;setTimeout(()=>$('pc').focus(),50);});
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{$('gate').hidden=true;if(b.dataset.m!==mode){setMode(b.dataset.m);track('view/'+b.dataset.m);}if(location.hash&&location.hash!=='#map'&&!['#buyers','#bng'].includes(location.hash))return;location.hash=b.dataset.m==='buyer'&&location.hash==='#bng'?'#buyers':b.dataset.m==='dev'&&location.hash==='#buyers'?'#bng':location.hash||'#map';});
+document.querySelectorAll('.gopt').forEach(b=>b.onclick=()=>{setMode(b.dataset.m);track('view/'+b.dataset.m);$('gate').hidden=true;setTimeout(()=>$('pc').focus(),50);});
 document.querySelectorAll('.gopt').forEach(b=>b.classList.toggle('last',b.dataset.m===mode));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('gate').hidden)$('gate').hidden=true;});
 
@@ -1074,6 +1080,7 @@ $('pcForm').addEventListener('submit',e=>{e.preventDefault();const qv=$('pc').va
  const {items,bad}=readQuery(qv);
  if(bad.length){note.hidden=false;note.style.color='var(--you)';note.textContent='Couldn’t read '+bad.map(b=>'“'+b+'”').join(', ')+' as a postcode. Check for a missing or extra character.';}
  const ref=items.find(x=>x.ref);
+ track('search/'+(mode==='buyer'?'buyer':'dev')+'/'+(ref&&items.length===1?'reference':items.length>1?'several':items[0]&&items[0].name?'name':'postcode'));
  if(ref&&items.length===1){const s=sites.find(x=>x.ref===ref.ref);
   if(!s||mode==='buyer'){box.className='status err';box.textContent=s?'Gain sites are shown in the developer view.':'No registered gain site with the reference '+ref.ref+'.';return}
   box.hidden=true;showSite(s);map.setView([s.lat,s.lon],12,{animate:!reduce()});return}
@@ -1112,10 +1119,10 @@ function woodRows(){const today=new Date().toISOString().slice(0,10);
   ...all.map(p=>{const nv=nextVer(p);return [p.id,p.name,p.status,p.country,p.ha?Math.round(p.ha*10)/10:'',nv&&nv.ms?new Date(nv.ms).toISOString().slice(0,10):'',Math.round(p.lat*1e5)/1e5,Math.round(p.lon*1e5)/1e5,p.link||'',WSRC,today]})];}
 const geo=(rows)=>{const [h,...r]=rows,la=h.indexOf('Latitude'),lo=h.indexOf('Longitude');return JSON.stringify({type:'FeatureCollection',features:r.map(x=>({type:'Feature',geometry:{type:'Point',coordinates:[+x[lo],+x[la]]},properties:Object.fromEntries(h.map((k,i)=>[k,x[i]]).filter(([k])=>k!=='Latitude'&&k!=='Longitude'))}))});};
 const dmsg=t=>{$('dlMsg').textContent=t};
-$('dlGainCsv').onclick=()=>dmsg(save('biodiversity-gain-sites.csv',toCsv(gainRows()),'text/csv')?'Downloaded.':'Download isn\u2019t available here.');
-$('dlGainGeo').onclick=()=>dmsg(save('biodiversity-gain-sites.geojson',geo(gainRows()),'application/geo+json')?'Downloaded.':'Download isn\u2019t available here.');
-$('dlWoodCsv').onclick=()=>{if(!all.length)return dmsg('Woodland projects are still loading.');dmsg(save('woodland-carbon-projects.csv',toCsv(woodRows()),'text/csv')?'Downloaded.':'Download isn\u2019t available here.')};
-$('dlWoodGeo').onclick=()=>{if(!all.length)return dmsg('Woodland projects are still loading.');dmsg(save('woodland-carbon-projects.geojson',geo(woodRows()),'application/geo+json')?'Downloaded.':'Download isn\u2019t available here.')};
+$('dlGainCsv').onclick=()=>(track('download/gaincsv'),0)||dmsg(save('biodiversity-gain-sites.csv',toCsv(gainRows()),'text/csv')?'Downloaded.':'Download isn\u2019t available here.');
+$('dlGainGeo').onclick=()=>(track('download/gaingeo'),0)||dmsg(save('biodiversity-gain-sites.geojson',geo(gainRows()),'application/geo+json')?'Downloaded.':'Download isn\u2019t available here.');
+$('dlWoodCsv').onclick=()=>{track('download/woodcsv');if(!all.length)return dmsg('Woodland projects are still loading.');dmsg(save('woodland-carbon-projects.csv',toCsv(woodRows()),'text/csv')?'Downloaded.':'Download isn\u2019t available here.')};
+$('dlWoodGeo').onclick=()=>{track('download/woodgeo');if(!all.length)return dmsg('Woodland projects are still loading.');dmsg(save('woodland-carbon-projects.geojson',geo(woodRows()),'application/geo+json')?'Downloaded.':'Download isn\u2019t available here.')};
 (()=>{const d=fmtDate(new Date(BNG.retrieved+'T12:00:00'));if($('bngDate'))$('bngDate').textContent=d;document.querySelectorAll('.bngD').forEach(e=>e.textContent=new Date(BNG.retrieved+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}));
  const el=$('bngGrowth');if(!el)return;
  const q={};for(const s of sites){const m=s.ref.match(/^BGS-(\d\d)(\d\d)(\d\d)/);if(!m)continue;const k='20'+m[3]+' Q'+Math.ceil(+m[2]/3);q[k]=(q[k]||0)+1}
