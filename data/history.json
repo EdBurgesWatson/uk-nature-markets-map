@@ -55,5 +55,24 @@
    "Validated": 622,
    "Under Development": 194
   }
+ },
+ {
+  "date": "2026-12-28",
+  "gain_sites": 456,
+  "new_sites": 2,
+  "gain_ha": 13607,
+  "created_ha": 6524,
+  "enhanced_ha": 5704,
+  "allocations": 3878,
+  "sites_with_allocations": 287,
+  "area_units_allocated": 4483.22,
+  "hedgerow_units_allocated": 80.78,
+  "watercourse_units_allocated": 32.15,
+  "woodland_projects": {
+   "Verified": 244,
+   "Not Delivered": 22,
+   "Validated": 622,
+   "Under Development": 194
+  }
  }
 ]
